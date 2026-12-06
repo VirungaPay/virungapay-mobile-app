@@ -29,14 +29,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
+  void _goHome(Session session) {
+    if (session.user.isMobileUser) {
+      context.go('/wallets');
+    } else {
+      context.go('/unsupported');
+    }
+  }
+
   Future<void> _submit() async {
     final email = _email.text.trim();
     if (!email.contains('@')) {
       setState(() => _notice = 'Enter a valid email.');
-      return;
-    }
-    if (_sent && _code.text.trim().length != 6) {
-      setState(() => _notice = 'Enter the 6-digit code from your email.');
       return;
     }
     setState(() {
@@ -52,14 +56,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           _notice = message;
         });
       } else {
+        if (_code.text.trim().length != 6) {
+          setState(() => _notice = 'Enter the 6-digit code from your email.');
+          return;
+        }
         final session = await api.confirmLoginCode(email, _code.text.trim());
         await ref.read(sessionProvider.notifier).save(session);
         if (!mounted) return;
-        if (session.user.isTourist) {
-          context.go('/wallets');
-        } else {
-          context.go('/unsupported');
-        }
+        _goHome(session);
       }
     } catch (error) {
       setState(() => _notice = actionNotice(error));
@@ -83,7 +87,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 const SizedBox(height: 24),
                 Text('VirungaPay', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 8),
-                const Text('Sign in with a code sent to your email. Passwords stay on the website.'),
+                const Text('Sign in with a code emailed to you.'),
                 const SizedBox(height: 32),
                 VpPanel(
                   shadowColor: VpColors.gold,
@@ -142,7 +146,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       TextButton(
                         onPressed: () => context.push('/signup'),
                         child: const Text(
-                          'Sign up as a tourist',
+                          'Sign up',
                           style: TextStyle(color: VpColors.forest, fontWeight: FontWeight.bold),
                         ),
                       ),

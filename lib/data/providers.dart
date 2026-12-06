@@ -10,8 +10,17 @@ final sessionProvider = AsyncNotifierProvider<SessionNotifier, Session?>(Session
 
 class SessionNotifier extends AsyncNotifier<Session?> {
   @override
-  Future<Session?> build() {
-    return ref.read(sessionStoreProvider).read();
+  Future<Session?> build() async {
+    final saved = await ref.read(sessionStoreProvider).read();
+    if (saved == null) return null;
+    try {
+      final user = await ref.read(apiClientProvider).me();
+      final refreshed = Session(token: saved.token, user: user);
+      await ref.read(sessionStoreProvider).save(refreshed);
+      return refreshed;
+    } catch (_) {
+      return saved;
+    }
   }
 
   Future<void> save(Session session) async {

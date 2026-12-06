@@ -1,9 +1,13 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
 import '../core/env.dart';
+import 'experience_models.dart';
+import 'impact_models.dart';
 import 'models/models.dart';
+import 'tip_models.dart';
 
 typedef TokenReader = Future<String?> Function();
 typedef UnauthorizedHandler = Future<void> Function();
@@ -103,6 +107,13 @@ class ApiClient {
     );
   }
 
+  Future<Session> loginWithPassword(String email, String password) {
+    return _parse(
+      _dio.post('/auth/login', data: {'email': email, 'password': password}),
+      (data) => Session.fromJson(data as Map<String, dynamic>),
+    );
+  }
+
   Future<List<Wallet>> myWallets() {
     return _parse(
       _dio.get('/wallets/mine'),
@@ -175,12 +186,373 @@ class ApiClient {
     required String purpose,
   }) {
     return _parse(
-      _dio.post('/tips', data: {
+      _dio.post('/crew-tips', data: {
         'username': username,
         'amount': amount,
         'purpose': purpose,
       }),
       (_) {},
+    );
+  }
+
+  Future<List<GuideEntry>> fetchGuide({String? region, String? kind}) {
+    return _parse(
+      _dio.get('/guide', queryParameters: {
+        if (region != null && region.isNotEmpty) 'region': region,
+        if (kind != null && kind.isNotEmpty) 'kind': kind,
+      }),
+      (data) {
+        final list = (data as Map<String, dynamic>)['items'] as List<dynamic>? ?? [];
+        return list.map((e) => GuideEntry.fromJson(e as Map<String, dynamic>)).toList();
+      },
+    );
+  }
+
+  Future<PublicPayee> resolvePayee(String token) {
+    return _parse(
+      _dio.get('/payees/resolve', queryParameters: {'token': token}),
+      (data) => PublicPayee.fromJson(data as Map<String, dynamic>),
+    );
+  }
+
+  Future<FairTip> createFairTip({
+    required String payeeId,
+    required int amountMinor,
+    String currency = 'UGX',
+    String? message,
+    required String idempotencyKey,
+  }) {
+    return _parse(
+      _dio.post(
+        '/tips',
+        data: {
+          'payee_id': payeeId,
+          'amount_minor': amountMinor,
+          'currency': currency,
+          if (message != null && message.isNotEmpty) 'message': message,
+        },
+        options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+      ),
+      (data) => FairTip.fromJson(data as Map<String, dynamic>),
+    );
+  }
+
+  Future<List<FairTip>> splitFairTips({
+    required List<Map<String, dynamic>> items,
+    String? message,
+    required String idempotencyKey,
+  }) {
+    return _parse(
+      _dio.post(
+        '/tips/split',
+        data: {
+          'items': items,
+          if (message != null && message.isNotEmpty) 'message': message,
+        },
+        options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+      ),
+      (data) {
+        final list = (data as Map<String, dynamic>)['items'] as List<dynamic>? ?? [];
+        return list.map((e) => FairTip.fromJson(e as Map<String, dynamic>)).toList();
+      },
+    );
+  }
+
+  Future<({List<FairTip> items, String? nextCursor})> listFairTips({String? cursor, int limit = 20}) {
+    return _parse(
+      _dio.get('/tips', queryParameters: {
+        if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
+        'limit': limit,
+      }),
+      (data) {
+        final map = data as Map<String, dynamic>;
+        final list = map['items'] as List<dynamic>? ?? [];
+        return (
+          items: list.map((e) => FairTip.fromJson(e as Map<String, dynamic>)).toList(),
+          nextCursor: map['next_cursor'] as String?,
+        );
+      },
+    );
+  }
+
+  Future<({List<ImpactReceipt> items, String? nextCursor})> listReceipts({String? cursor, int limit = 20}) {
+    return _parse(
+      _dio.get('/receipts', queryParameters: {
+        if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
+        'limit': limit,
+      }),
+      (data) {
+        final map = data as Map<String, dynamic>;
+        final list = map['items'] as List<dynamic>? ?? [];
+        return (
+          items: list.map((e) => ImpactReceipt.fromJson(e as Map<String, dynamic>)).toList(),
+          nextCursor: map['next_cursor'] as String?,
+        );
+      },
+    );
+  }
+
+  Future<ImpactReceipt> getReceipt(String id) {
+    return _parse(
+      _dio.get('/receipts/$id'),
+      (data) => ImpactReceipt.fromJson(data as Map<String, dynamic>),
+    );
+  }
+
+  Future<ImpactSummary> impactSummary({String? from, String? to}) {
+    return _parse(
+      _dio.get('/impact/summary', queryParameters: {
+        if (from != null && from.isNotEmpty) 'from': from,
+        if (to != null && to.isNotEmpty) 'to': to,
+      }),
+      (data) => ImpactSummary.fromJson(data as Map<String, dynamic>),
+    );
+  }
+
+  Future<List<ImpactProject>> listImpactProjects() {
+    return _parse(
+      _dio.get('/impact/projects'),
+      (data) {
+        final list = (data as Map<String, dynamic>)['items'] as List<dynamic>? ?? [];
+        return list.map((e) => ImpactProject.fromJson(e as Map<String, dynamic>)).toList();
+      },
+    );
+  }
+
+  Future<Donation> createDonation({
+    required String projectId,
+    required int amountMinor,
+    String currency = 'UGX',
+    bool isRoundup = false,
+    required String idempotencyKey,
+  }) {
+    return _parse(
+      _dio.post(
+        '/donations',
+        data: {
+          'project_id': projectId,
+          'amount_minor': amountMinor,
+          'currency': currency,
+          'is_roundup': isRoundup,
+        },
+        options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+      ),
+      (data) => Donation.fromJson(data as Map<String, dynamic>),
+    );
+  }
+
+  Future<ShareLink> createImpactShare({String scope = 'summary', int? expiresInHours}) {
+    return _parse(
+      _dio.post('/impact/share', data: {
+        'scope': scope,
+        if (expiresInHours != null) 'expires_in_hours': expiresInHours,
+      }),
+      (data) => ShareLink.fromJson(data as Map<String, dynamic>),
+    );
+  }
+
+  Future<void> revokeImpactShare(String id) {
+    return _parse(_dio.delete('/impact/share/$id'), (_) {});
+  }
+
+  Future<ImpactReceipt?> findReceiptBySource(String sourceType, String sourceId) async {
+    final page = await listReceipts(limit: 50);
+    for (final r in page.items) {
+      if (r.sourceType == sourceType && r.sourceId == sourceId) return r;
+    }
+    return null;
+  }
+
+  Future<({List<Experience> items, int total, int page, int pageSize})> listExperiences({
+    String? region,
+    String? category,
+    String? date,
+    int? minPrice,
+    int? maxPrice,
+    int? partySize,
+    int page = 1,
+    int pageSize = 10,
+  }) {
+    return _parse(
+      _dio.get('/experiences', queryParameters: {
+        if (region != null && region.isNotEmpty) 'region': region,
+        if (category != null && category.isNotEmpty) 'category': category,
+        if (date != null && date.isNotEmpty) 'date': date,
+        if (minPrice != null) 'min_price': minPrice,
+        if (maxPrice != null) 'max_price': maxPrice,
+        if (partySize != null) 'party_size': partySize,
+        'page': page,
+        'page_size': pageSize,
+      }),
+      (data) {
+        final map = data as Map<String, dynamic>;
+        final list = map['items'] as List<dynamic>? ?? [];
+        return (
+          items: list.map((e) => Experience.fromJson(e as Map<String, dynamic>)).toList(),
+          total: (map['total'] as num?)?.toInt() ?? list.length,
+          page: (map['page'] as num?)?.toInt() ?? page,
+          pageSize: (map['page_size'] as num?)?.toInt() ?? pageSize,
+        );
+      },
+    );
+  }
+
+  Future<Experience> getExperience(String slug) {
+    return _parse(
+      _dio.get('/experiences/$slug'),
+      (data) => Experience.fromJson(data as Map<String, dynamic>),
+    );
+  }
+
+  Future<ExperienceBooking> createBooking({
+    required String experienceId,
+    required String slotId,
+    required int partySize,
+    String currency = 'UGX',
+    required String idempotencyKey,
+  }) {
+    return _parse(
+      _dio.post(
+        '/bookings',
+        data: {
+          'experience_id': experienceId,
+          'slot_id': slotId,
+          'party_size': partySize,
+          'currency': currency,
+        },
+        options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+      ),
+      (data) => ExperienceBooking.fromJson(data as Map<String, dynamic>),
+    );
+  }
+
+  Future<List<ExperienceBooking>> listBookings() {
+    return _parse(
+      _dio.get('/bookings'),
+      (data) {
+        final list = (data as Map<String, dynamic>)['items'] as List<dynamic>? ?? [];
+        return list.map((e) => ExperienceBooking.fromJson(e as Map<String, dynamic>)).toList();
+      },
+    );
+  }
+
+  Future<ExperienceBooking> getBooking(String id) {
+    return _parse(
+      _dio.get('/bookings/$id'),
+      (data) => ExperienceBooking.fromJson(data as Map<String, dynamic>),
+    );
+  }
+
+  Future<CancelPreview> cancelPreview(String id) {
+    return _parse(
+      _dio.get('/bookings/$id/cancel-preview'),
+      (data) => CancelPreview.fromJson(data as Map<String, dynamic>),
+    );
+  }
+
+  Future<ExperienceBooking> cancelBooking(String id) {
+    return _parse(
+      _dio.post('/bookings/$id/cancel', data: {}),
+      (data) => ExperienceBooking.fromJson(data as Map<String, dynamic>),
+    );
+  }
+
+  Future<List<Experience>> listGuideExperiences() {
+    return _parse(
+      _dio.get('/guide/experiences'),
+      (data) {
+        final list = (data as Map<String, dynamic>)['items'] as List<dynamic>? ?? [];
+        return list.map((e) => Experience.fromJson(e as Map<String, dynamic>)).toList();
+      },
+    );
+  }
+
+  Future<Experience> getGuideExperience(String id) {
+    return _parse(
+      _dio.get('/guide/experiences/$id'),
+      (data) => Experience.fromJson(data as Map<String, dynamic>),
+    );
+  }
+
+  Future<Experience> createGuideExperience(Map<String, dynamic> body) {
+    return _parse(
+      _dio.post('/guide/experiences', data: body),
+      (data) => Experience.fromJson(data as Map<String, dynamic>),
+    );
+  }
+
+  Future<Experience> updateGuideExperience(String id, Map<String, dynamic> body) {
+    return _parse(
+      _dio.put('/guide/experiences/$id', data: body),
+      (data) => Experience.fromJson(data as Map<String, dynamic>),
+    );
+  }
+
+  Future<Experience> submitGuideExperience(String id) {
+    return _parse(
+      _dio.post('/guide/experiences/$id/submit', data: {}),
+      (data) => Experience.fromJson(data as Map<String, dynamic>),
+    );
+  }
+
+  Future<List<ExperienceSlot>> listGuideSlots(String experienceId) {
+    return _parse(
+      _dio.get('/guide/experiences/$experienceId/slots'),
+      (data) {
+        final list = (data as Map<String, dynamic>)['items'] as List<dynamic>? ?? [];
+        return list.map((e) => ExperienceSlot.fromJson(e as Map<String, dynamic>)).toList();
+      },
+    );
+  }
+
+  Future<ExperienceSlot> createGuideSlot(String experienceId, {required DateTime startsAt, required int capacity}) {
+    return _parse(
+      _dio.post('/guide/experiences/$experienceId/slots', data: {
+        'starts_at': startsAt.toUtc().toIso8601String(),
+        'capacity': capacity,
+      }),
+      (data) => ExperienceSlot.fromJson(data as Map<String, dynamic>),
+    );
+  }
+
+  Future<List<ExperienceSlot>> bulkCreateGuideSlots(
+    String experienceId, {
+    required DateTime startsAt,
+    required DateTime endsAt,
+    required int capacity,
+    List<String>? dailyTimes,
+    List<int>? weekdays,
+  }) {
+    return _parse(
+      _dio.post('/guide/experiences/$experienceId/slots/bulk', data: {
+        'starts_at': startsAt.toUtc().toIso8601String(),
+        'ends_at': endsAt.toUtc().toIso8601String(),
+        'capacity': capacity,
+        if (dailyTimes != null) 'daily_times': dailyTimes,
+        if (weekdays != null) 'weekdays': weekdays,
+      }),
+      (data) {
+        final list = (data as Map<String, dynamic>)['items'] as List<dynamic>? ?? [];
+        return list.map((e) => ExperienceSlot.fromJson(e as Map<String, dynamic>)).toList();
+      },
+    );
+  }
+
+  Future<void> deleteGuideSlot(String slotId) async {
+    try {
+      await _dio.delete('/guide/slots/$slotId');
+    } on DioException catch (error) {
+      throw _toApiError(error);
+    }
+  }
+
+  Future<List<ExperienceBooking>> listGuideBookings() {
+    return _parse(
+      _dio.get('/guide/bookings'),
+      (data) {
+        final list = (data as Map<String, dynamic>)['items'] as List<dynamic>? ?? [];
+        return list.map((e) => ExperienceBooking.fromJson(e as Map<String, dynamic>)).toList();
+      },
     );
   }
 
@@ -195,5 +567,46 @@ class ApiClient {
     } on DioException catch (error) {
       throw _toApiError(error);
     }
+  }
+
+  Future<PublicUser> me() {
+    return _parse(_dio.get('/me'), (data) => PublicUser.fromJson(data as Map<String, dynamic>));
+  }
+
+  /// Multipart image upload. [purpose] is `profile` (≤2MB) or `experience` (≤4MB).
+  Future<String> uploadImage(File file, {required String purpose}) {
+    final name = file.path.split(Platform.pathSeparator).last;
+    return _parse(
+      _dio.post(
+        '/uploads',
+        data: FormData.fromMap({
+          'purpose': purpose,
+          'file': MultipartFile.fromFileSync(file.path, filename: name),
+        }),
+        options: Options(contentType: 'multipart/form-data'),
+      ),
+      (data) => (data as Map<String, dynamic>)['url'] as String? ?? '',
+    );
+  }
+
+  Future<PublicUser> updateAvatar(String avatarUrl) {
+    return _parse(
+      _dio.patch('/me/avatar', data: {'avatar_url': avatarUrl}),
+      (data) => PublicUser.fromJson(data as Map<String, dynamic>),
+    );
+  }
+
+  Future<String> kycAccessToken() {
+    return _parse(
+      _dio.post('/kyc/access-token'),
+      (data) => (data as Map<String, dynamic>)['token'] as String? ?? '',
+    );
+  }
+
+  Future<String> syncKyc() {
+    return _parse(
+      _dio.post('/kyc/sync'),
+      (data) => (data as Map<String, dynamic>)['kyc_status'] as String? ?? 'none',
+    );
   }
 }

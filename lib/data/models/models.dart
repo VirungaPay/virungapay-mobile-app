@@ -7,6 +7,8 @@ class PublicUser {
     required this.name,
     required this.email,
     required this.status,
+    this.kycStatus = 'none',
+    this.avatarUrl,
   });
 
   final String id;
@@ -16,18 +18,41 @@ class PublicUser {
   final String name;
   final String email;
   final String status;
+  final String kycStatus;
+  /// Cloudinary HTTPS URL when set. Nullable so older in-memory sessions survive hot reload.
+  final String? avatarUrl;
 
   bool get isTourist => role == 'tourist';
+  bool get isGuide => role == 'guide';
+  bool get isMobileUser => isTourist || isGuide;
+  bool get isKycVerified => kycStatus == 'verified';
 
   factory PublicUser.fromJson(Map<String, dynamic> json) {
+    final avatar = _jsonString(json['avatar_url']);
     return PublicUser(
-      id: json['id'] as String? ?? '',
-      role: json['role'] as String? ?? '',
-      firstName: json['first_name'] as String? ?? '',
-      lastName: json['last_name'] as String? ?? '',
-      name: json['name'] as String? ?? '',
-      email: json['email'] as String? ?? '',
-      status: json['status'] as String? ?? '',
+      id: _jsonString(json['id']),
+      role: _jsonString(json['role']),
+      firstName: _jsonString(json['first_name']),
+      lastName: _jsonString(json['last_name']),
+      name: _jsonString(json['name']),
+      email: _jsonString(json['email']),
+      status: _jsonString(json['status']),
+      kycStatus: _jsonString(json['kyc_status'], 'none'),
+      avatarUrl: avatar.isEmpty ? null : avatar,
+    );
+  }
+
+  PublicUser copyWith({String? kycStatus, String? avatarUrl}) {
+    return PublicUser(
+      id: id,
+      role: role,
+      firstName: firstName,
+      lastName: lastName,
+      name: name,
+      email: email,
+      status: status,
+      kycStatus: kycStatus ?? this.kycStatus,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
     );
   }
 
@@ -39,7 +64,15 @@ class PublicUser {
         'name': name,
         'email': email,
         'status': status,
+        'kyc_status': kycStatus,
+        if (avatarUrl != null && avatarUrl!.isNotEmpty) 'avatar_url': avatarUrl,
       };
+}
+
+String _jsonString(dynamic value, [String fallback = '']) {
+  if (value == null) return fallback;
+  if (value is String) return value;
+  return value.toString();
 }
 
 class Session {
@@ -223,6 +256,12 @@ String actionNotice(Object error) {
         return 'This payment uses a UGX wallet.';
       case 'not_ready':
         return 'A wallet needed for this payment is not set up yet.';
+      case 'payee_not_payable':
+        return 'Only verified payees can be tipped.';
+      case 'tip_too_large':
+        return 'That tip is above the limit.';
+      case 'daily_tip_limit':
+        return 'Daily tip limit reached.';
       default:
         return error.message.isNotEmpty ? error.message : 'Something went wrong. Try again.';
     }

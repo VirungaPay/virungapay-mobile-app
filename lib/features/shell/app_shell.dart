@@ -11,15 +11,24 @@ class AppShell extends ConsumerWidget {
 
   final StatefulNavigationShell navigationShell;
 
-  static const _tabs = [
+  static const _touristTabs = [
     (label: 'Home', path: '/wallets'),
     (label: 'Activity', path: '/transactions'),
     (label: 'Pay', path: '/transact'),
     (label: 'Profile', path: '/profile'),
   ];
 
+  static const _guideTabs = [
+    (label: 'Home', path: '/wallets'),
+    (label: 'Bookings', path: '/transactions'),
+    (label: 'Wallet', path: '/transact'),
+    (label: 'Profile', path: '/profile'),
+  ];
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final guide = ref.watch(sessionProvider).value?.user.isGuide == true;
+    final tabs = guide ? _guideTabs : _touristTabs;
     return Scaffold(
       backgroundColor: VpColors.cream,
       body: SafeArea(
@@ -71,7 +80,7 @@ class AppShell extends ConsumerWidget {
               child: SafeArea(
                 top: false,
                 child: Row(
-                  children: List.generate(_tabs.length, (index) {
+                  children: List.generate(tabs.length, (index) {
                     final active = navigationShell.currentIndex == index;
                     return Expanded(
                       child: InkWell(
@@ -84,7 +93,7 @@ class AppShell extends ConsumerWidget {
                           alignment: Alignment.center,
                           color: active ? VpColors.forest : Colors.white,
                           child: Text(
-                            _tabs[index].label,
+                            tabs[index].label,
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.labelSmall?.copyWith(
                                   color: active ? Colors.white : VpColors.ink,

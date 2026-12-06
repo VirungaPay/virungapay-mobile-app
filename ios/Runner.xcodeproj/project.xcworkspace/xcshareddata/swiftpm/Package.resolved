@@ -1,0 +1,14 @@
+{
+  "pins" : [
+    {
+      "identity" : "idensicmobilesdk-ios",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/sumsub/IdensicMobileSDK-iOS.git",
+      "state" : {
+        "revision" : "e2df68eba820a374b4313b99f0429ca0b1916172",
+        "version" : "1.47.1"
+      }
+    }
+  ],
+  "version" : 2
+}

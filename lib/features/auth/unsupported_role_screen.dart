@@ -26,14 +26,14 @@ class UnsupportedRoleScreen extends ConsumerWidget {
             children: [
               const Mark(),
               const SizedBox(height: 24),
-              Text('Mobile app for tourists', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+              Text('Mobile app for tourists and guides', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
               const SizedBox(height: 12),
               VpPanel(
                 shadowColor: VpColors.gold,
                 child: Text(
                   session == null
-                      ? 'This build supports tourist wallets only.'
-                      : 'You signed in as $label. Use the VirungaPay web app for operator, guide, and driver tools.',
+                      ? 'This build supports tourists and guides.'
+                      : 'You signed in as $label. Use the VirungaPay web app for operator and driver tools.',
                 ),
               ),
               const SizedBox(height: 24),

@@ -1,0 +1,46 @@
+class ExperienceCopy {
+  static const experiences = 'Experiences';
+  static const experiencesBlurb = 'Licensed local experiences — book and pay with your VirungaPass Wallet.';
+  static const wallet = 'Wallet';
+  static const myTrips = 'My trips';
+  static const photoPlaceholder = 'Photo';
+  static const photoComingSoon = 'Picture coming soon';
+  static const viewDetails = 'View details';
+  static const filters = 'Filters';
+  static const licensed = 'Licensed';
+  static const included = "What's included";
+  static const cancellation = 'Cancellation';
+  static const pickSlot = 'Choose a time';
+  static const noSlots = 'No upcoming times available.';
+  static const partySize = 'Party size';
+  static const total = 'Total';
+  static const rateLockNote = 'Rate is locked when you book.';
+  static const continueCheckout = 'Continue to checkout';
+  static const checkout = 'Checkout';
+  static const priceBreakdown = 'Price breakdown';
+  static const available = 'Available balance';
+  static const pendingExplain =
+      'A booking hold leaves available balance until the experience is fulfilled or cancelled.';
+  static const bookNow = 'Book now';
+  static const insufficient = 'Not enough available balance for this booking.';
+  static const topUpCta = 'Add money';
+  static const topUpReturn = 'Add UGX, then return to checkout with your selection saved.';
+  static const confirmation = 'Booking confirmed';
+  static const meetingPoint = 'Meeting point';
+  static const addToCalendar = 'Add to calendar';
+  static const receiptPending = 'Receipt appears after the experience is fulfilled.';
+  static const upcoming = 'Upcoming';
+  static const past = 'Past';
+  static const emptyList = 'No experiences match these filters.';
+  static const emptyTrips = 'No bookings yet. Browse experiences to plan your trip.';
+  static const offlineBanner = 'Offline — showing saved trips';
+  static const cancel = 'Cancel booking';
+  static const cancelPreview = 'Refund if you cancel now';
+  static const cancelConfirm = 'Confirm cancellation';
+  static const cancelKeep = 'Keep booking';
+  static const loading = 'Loading…';
+  static const retry = 'Try again';
+  static const back = 'Back';
+  static const errorGeneric = 'Something went wrong. Try again.';
+  static const loadMore = 'Load more';
+}

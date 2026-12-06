@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:go_router/go_router.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+
 import '../../core/theme.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
 import '../../data/wallet_qr.dart';
 import '../../widgets/logo_loader.dart';
 import '../../widgets/vp_panel.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
 class WalletsScreen extends ConsumerStatefulWidget {
-  const WalletsScreen({super.key});
+  const WalletsScreen({super.key, this.onBack, this.title});
+
+  /// When set (e.g. opened from Home), shows a back control and titles as Wallet.
+  final VoidCallback? onBack;
+  final String? title;
 
   @override
   ConsumerState<WalletsScreen> createState() => _WalletsScreenState();
@@ -19,9 +25,7 @@ class WalletsScreen extends ConsumerStatefulWidget {
 class _WalletsScreenState extends ConsumerState<WalletsScreen> {
   List<Wallet> _wallets = [];
   List<Payment> _payments = [];
-  List<Trip> _trips = [];
   String _notice = '';
-  String _tripNotice = '';
   bool _loading = true;
 
   @override
@@ -34,28 +38,18 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
     setState(() {
       _loading = true;
       _notice = '';
-      _tripNotice = '';
     });
     final api = ref.read(apiClientProvider);
     try {
       final wallets = await api.myWallets();
       List<Payment> payments = [];
-      List<Trip> trips = [];
-      var tripNotice = '';
       try {
         payments = await api.payments();
       } catch (_) {}
-      try {
-        trips = await api.myItineraries();
-      } catch (error) {
-        tripNotice = actionNotice(error);
-      }
       if (!mounted) return;
       setState(() {
         _wallets = wallets;
         _payments = payments;
-        _trips = trips;
-        _tripNotice = tripNotice;
         _loading = false;
       });
     } catch (error) {
@@ -77,8 +71,51 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
     return total.toStringAsFixed(2);
   }
 
+  String get _title => widget.title ?? (widget.onBack != null ? 'Wallet' : 'Home');
+
   @override
   Widget build(BuildContext context) {
+    final user = ref.watch(sessionProvider).value?.user;
+    if (user != null && !user.isKycVerified) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: [
+          if (widget.onBack != null)
+            TextButton(
+              onPressed: widget.onBack,
+              child: const Align(alignment: Alignment.centerLeft, child: Text('← Back')),
+            ),
+          Text(_title, style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 16),
+          VpPanel(
+            shadowColor: VpColors.gold,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Verify your identity to unlock your VirungaPass Wallet.',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  user.kycStatus == 'pending'
+                      ? 'Your documents are under review. You can check progress in Profile.'
+                      : user.kycStatus == 'rejected'
+                          ? 'Verification was rejected. Open Profile to try again.'
+                          : 'Open Profile and tap Verify identity to continue.',
+                ),
+                const SizedBox(height: 16),
+                VpButton(
+                  label: 'Go to profile',
+                  onPressed: () => context.go('/profile'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
     if (_loading) {
       return const Center(child: LogoLoader(label: 'Loading wallets'));
     }
@@ -91,7 +128,12 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
-          Text('Home', style: Theme.of(context).textTheme.titleLarge),
+          if (widget.onBack != null)
+            TextButton(
+              onPressed: widget.onBack,
+              child: const Align(alignment: Alignment.centerLeft, child: Text('← Back')),
+            ),
+          Text(_title, style: Theme.of(context).textTheme.titleLarge),
           if (_notice.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text(_notice),
@@ -168,36 +210,10 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
             ),
           ],
           const SizedBox(height: 24),
-          Text('Itinerary', style: Theme.of(context).textTheme.titleMedium),
-          if (_tripNotice.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(_tripNotice),
-          ] else if (_trips.isEmpty) ...[
-            const SizedBox(height: 12),
-            const VpPanel(child: Text('No itinerary yet.')),
-          ] else
-            for (final trip in _trips) ...[
-              const SizedBox(height: 12),
-              VpPanel(
-                shadowColor: VpColors.gold,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(trip.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                    if (trip.businessName != null && trip.businessName!.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(trip.businessName!),
-                    ],
-                    const SizedBox(height: 4),
-                    Text('${trip.startsOn} to ${trip.endsOn}'),
-                    const SizedBox(height: 8),
-                    Text('${trip.currency} ${trip.amountDue}', style: monoStyle()),
-                    const SizedBox(height: 8),
-                    Text(trip.status.toUpperCase(), style: Theme.of(context).textTheme.labelSmall),
-                  ],
-                ),
-              ),
-            ],
+          VpButton(
+            label: 'Add money',
+            onPressed: () => context.go('/transact?action=add-money'),
+          ),
         ],
       ),
     );

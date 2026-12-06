@@ -45,6 +45,7 @@ dependencies:
   path_provider: ^2.1.6
   open_filex: ^5.0.0
   flutter_dotenv: ^6.0.2
+  flutter_idensic_mobile_sdk_plugin: ^1.47.1
 
 dev_dependencies:
   flutter_test:
@@ -56,6 +57,15 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/images/icon-512.png
+  remove_alpha_ios: true
+  adaptive_icon_background: "#1F4D3A"
+  adaptive_icon_foreground: assets/images/icon-512.png
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

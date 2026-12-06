@@ -73,7 +73,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 const Mark(),
                 const SizedBox(height: 24),
                 Text(
-                  'Sign Up As A Tourist',
+                  'Sign up',
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),

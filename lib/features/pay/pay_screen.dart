@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -7,10 +8,14 @@ import '../../core/theme.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
 import '../../data/wallet_qr.dart';
+import '../../l10n/impact_copy.dart';
+import '../../l10n/tip_copy.dart';
 import '../../widgets/toast.dart';
 import '../../widgets/vp_panel.dart';
+import 'impact_flow_screen.dart';
+import 'tip_flow_screen.dart';
 
-enum _PayAction { card, mobile, tip }
+enum _PayAction { card, mobile, tip, fairTip, impact }
 
 class PayScreen extends ConsumerStatefulWidget {
   const PayScreen({super.key});
@@ -23,21 +28,66 @@ class _PayScreenState extends ConsumerState<PayScreen> {
   _PayAction? _action;
   WalletLookup? _scanned;
 
+  void _clearAction() {
+    setState(() {
+      _action = null;
+      _scanned = null;
+    });
+    final uri = GoRouterState.of(context).uri;
+    if (uri.queryParameters.containsKey('action')) {
+      context.go(uri.path);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (_action == _PayAction.card) {
-      return _AddMoney(onBack: () => setState(() => _action = null));
+    final queryAction = GoRouterState.of(context).uri.queryParameters['action'];
+    final action = _action ?? (queryAction == 'add-money' ? _PayAction.card : null);
+
+    final user = ref.watch(sessionProvider).value?.user;
+    if (user != null && !user.isKycVerified) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: [
+          Text('Pay', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 16),
+          VpPanel(
+            shadowColor: VpColors.gold,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Verify your identity before you pay or top up.',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
+                VpButton(
+                  label: 'Go to profile',
+                  onPressed: () => context.go('/profile'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
     }
-    if (_action == _PayAction.mobile) {
-      return _MobileMoney(onBack: () => setState(() => _action = null));
+
+    if (action == _PayAction.fairTip) {
+      return TipFlowScreen(onBack: _clearAction);
     }
-    if (_action == _PayAction.tip) {
+    if (action == _PayAction.impact) {
+      return ImpactFlowScreen(onBack: _clearAction);
+    }
+    if (action == _PayAction.card) {
+      return _AddMoney(onBack: _clearAction);
+    }
+    if (action == _PayAction.mobile) {
+      return _MobileMoney(onBack: _clearAction);
+    }
+    if (action == _PayAction.tip) {
       return _TipCrew(
         initial: _scanned,
-        onBack: () => setState(() {
-          _action = null;
-          _scanned = null;
-        }),
+        onBack: _clearAction,
       );
     }
 
@@ -46,10 +96,17 @@ class _PayScreenState extends ConsumerState<PayScreen> {
       children: [
         Text('Pay', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
-        const Text('Scan a UGX wallet code, or choose how to pay.'),
+        const Text('Add UGX, scan a wallet code, or choose how to pay.'),
         const SizedBox(height: 16),
         VpButton(
+          label: 'Add money',
+          onPressed: () => setState(() => _action = _PayAction.card),
+        ),
+        const SizedBox(height: 12),
+        VpButton(
           label: 'Scan wallet QR',
+          filled: false,
+          gold: false,
           onPressed: () async {
             final wallet = await _scanWallet(context, ref);
             if (wallet == null || !mounted) return;
@@ -61,9 +118,15 @@ class _PayScreenState extends ConsumerState<PayScreen> {
         ),
         const SizedBox(height: 12),
         _ActionCard(
-          title: 'Add money',
-          text: 'Add UGX to your VirungaPass Wallet with a bank card.',
-          onTap: () => setState(() => _action = _PayAction.card),
+          title: TipCopy.payAndTip,
+          text: TipCopy.payAndTipBlurb,
+          onTap: () => setState(() => _action = _PayAction.fairTip),
+        ),
+        const SizedBox(height: 12),
+        _ActionCard(
+          title: ImpactCopy.tripImpact,
+          text: ImpactCopy.tripImpactBlurb,
+          onTap: () => setState(() => _action = _PayAction.impact),
         ),
         const SizedBox(height: 12),
         _ActionCard(

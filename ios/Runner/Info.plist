@@ -9,9 +9,13 @@
 	<key>CFBundleDisplayName</key>
 	<string>VirungaPay</string>
 	<key>NSCameraUsageDescription</key>
-	<string>VirungaPay needs the camera to scan wallet QR codes.</string>
+	<string>VirungaPay needs the camera to scan documents and wallet QR codes.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>VirungaPay needs the microphone for identity verification video.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>VirungaPay needs photo access to read wallet QR codes from images.</string>
+	<string>VirungaPay needs photo access for identity documents and wallet QR codes.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>VirungaPay uses your location to confirm identity verification.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

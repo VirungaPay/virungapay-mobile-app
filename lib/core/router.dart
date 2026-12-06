@@ -7,6 +7,9 @@ import '../features/activity/activity_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/signup_screen.dart';
 import '../features/auth/unsupported_role_screen.dart';
+import '../features/guide/guide_bookings_screen.dart';
+import '../features/guide/guide_home_screen.dart';
+import '../features/home/home_screen.dart';
 import '../features/pay/pay_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/shell/app_shell.dart';
@@ -32,7 +35,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (session == null) {
         return onAuth ? null : '/';
       }
-      if (!session.user.isTourist) {
+      if (!session.user.isMobileUser) {
         return loc == '/unsupported' ? null : '/unsupported';
       }
       if (onAuth || loc == '/unsupported') {
@@ -62,7 +65,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/wallets',
-                builder: (context, state) => const WalletsScreen(),
+                builder: (context, state) {
+                  final role = ref.read(sessionProvider).value?.user.role;
+                  if (role == 'guide') return const GuideHomeScreen();
+                  return const HomeScreen();
+                },
               ),
             ],
           ),
@@ -70,7 +77,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/transactions',
-                builder: (context, state) => const ActivityScreen(),
+                builder: (context, state) {
+                  final role = ref.read(sessionProvider).value?.user.role;
+                  if (role == 'guide') return const GuideBookingsScreen();
+                  return const ActivityScreen();
+                },
               ),
             ],
           ),
@@ -78,7 +89,13 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/transact',
-                builder: (context, state) => const PayScreen(),
+                builder: (context, state) {
+                  final role = ref.read(sessionProvider).value?.user.role;
+                  if (role == 'guide') {
+                    return const WalletsScreen(title: 'Wallet');
+                  }
+                  return const PayScreen();
+                },
               ),
             ],
           ),
