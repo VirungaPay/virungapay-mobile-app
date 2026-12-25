@@ -15,7 +15,7 @@ import '../../widgets/vp_panel.dart';
 import 'impact_flow_screen.dart';
 import 'tip_flow_screen.dart';
 
-enum _PayAction { card, mobile, tip, fairTip, impact }
+enum _PayAction { card, mobile, tip, fairTip, donate, impact }
 
 class PayScreen extends ConsumerStatefulWidget {
   const PayScreen({super.key});
@@ -75,6 +75,9 @@ class _PayScreenState extends ConsumerState<PayScreen> {
     if (action == _PayAction.fairTip) {
       return TipFlowScreen(onBack: _clearAction);
     }
+    if (action == _PayAction.donate) {
+      return ImpactFlowScreen(onBack: _clearAction, startAt: ImpactFlowStart.projects);
+    }
     if (action == _PayAction.impact) {
       return ImpactFlowScreen(onBack: _clearAction);
     }
@@ -121,6 +124,12 @@ class _PayScreenState extends ConsumerState<PayScreen> {
           title: TipCopy.payAndTip,
           text: TipCopy.payAndTipBlurb,
           onTap: () => setState(() => _action = _PayAction.fairTip),
+        ),
+        const SizedBox(height: 12),
+        _ActionCard(
+          title: ImpactCopy.donate,
+          text: ImpactCopy.donateBlurb,
+          onTap: () => setState(() => _action = _PayAction.donate),
         ),
         const SizedBox(height: 12),
         _ActionCard(

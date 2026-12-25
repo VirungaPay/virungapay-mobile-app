@@ -20,7 +20,7 @@ void _toast(BuildContext context, String message) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 }
 
-enum _TipStep { hub, guide, scan, confirm, success, team, history, topup, receipt, impact }
+enum _TipStep { hub, guide, scan, confirm, success, team, history, topup, receipt, donate, impact }
 
 class TipFlowScreen extends ConsumerStatefulWidget {
   const TipFlowScreen({super.key, required this.onBack});
@@ -92,6 +92,11 @@ class _TipFlowScreenState extends ConsumerState<TipFlowScreen> {
           tipId: _tip!.id,
           onBack: () => setState(() => _step = _TipStep.success),
         );
+      case _TipStep.donate:
+        return ImpactFlowScreen(
+          onBack: () => setState(() => _step = _TipStep.hub),
+          startAt: ImpactFlowStart.projects,
+        );
       case _TipStep.impact:
         return ImpactFlowScreen(onBack: () => setState(() => _step = _TipStep.hub));
       case _TipStep.hub:
@@ -114,7 +119,9 @@ class _TipFlowScreenState extends ConsumerState<TipFlowScreen> {
             const SizedBox(height: 12),
             _HubCard(title: TipCopy.history, text: 'Sent, pending, failed, and refunded tips.', onTap: () => setState(() => _step = _TipStep.history)),
             const SizedBox(height: 12),
-            _HubCard(title: TipCopy.receiptsList, text: 'Impact receipts from tips and donations.', onTap: () => setState(() => _step = _TipStep.impact)),
+            _HubCard(title: TipCopy.donate, text: ImpactCopy.donateBlurb, onTap: () => setState(() => _step = _TipStep.donate)),
+            const SizedBox(height: 12),
+            _HubCard(title: TipCopy.receiptsList, text: ImpactCopy.tripImpactBlurb, onTap: () => setState(() => _step = _TipStep.impact)),
           ],
         );
     }

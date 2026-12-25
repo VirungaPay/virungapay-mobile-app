@@ -60,7 +60,7 @@ class _GuideBookingsScreenState extends ConsumerState<GuideBookingsScreen> {
         children: [
           Text('Bookings', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 4),
-          const Text('Reservations on your experiences. Payables accrue in UGX after fulfilment.'),
+          const Text('Reservations on your tours. Payables accrue in UGX after fulfilment.'),
           if (_notice.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text(_notice),

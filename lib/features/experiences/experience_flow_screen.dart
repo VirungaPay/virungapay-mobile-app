@@ -134,6 +134,7 @@ class _ListViewState extends ConsumerState<_ListView> {
   var _loading = true;
   String? _error;
   String? _region;
+  String? _kind;
 
   @override
   void initState() {
@@ -165,6 +166,7 @@ class _ListViewState extends ConsumerState<_ListView> {
     try {
       final res = await ref.read(apiClientProvider).listExperiences(
             region: _selectedRegion,
+            kind: _kind,
             page: replace ? 1 : _page + 1,
           );
       setState(() {
@@ -217,28 +219,59 @@ class _ListViewState extends ConsumerState<_ListView> {
           ],
         ),
         const SizedBox(height: 12),
-        InputDecorator(
-          decoration: const InputDecoration(
-            labelText: 'Region',
-            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          ),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String?>(
-              isExpanded: true,
-              value: _selectedRegion,
-              hint: const Text('All regions'),
-              items: [
-                const DropdownMenuItem<String?>(value: null, child: Text('All regions')),
-                for (final region in _regionChoices)
-                  DropdownMenuItem<String?>(value: region, child: Text(region)),
-              ],
-              onChanged: (value) {
-                final next = value?.trim();
-                setState(() => _region = (next == null || next.isEmpty) ? null : next);
-                _load(replace: true);
-              },
+        Row(
+          children: [
+            Expanded(
+              child: InputDecorator(
+                decoration: const InputDecoration(
+                  labelText: 'Type',
+                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String?>(
+                    isExpanded: true,
+                    value: _kind,
+                    hint: const Text(ExperienceCopy.allKinds),
+                    items: const [
+                      DropdownMenuItem<String?>(value: null, child: Text(ExperienceCopy.allKinds)),
+                      DropdownMenuItem<String?>(value: 'tour', child: Text(ExperienceCopy.kindTour)),
+                      DropdownMenuItem<String?>(value: 'event', child: Text(ExperienceCopy.kindEvent)),
+                    ],
+                    onChanged: (value) {
+                      setState(() => _kind = value);
+                      _load(replace: true);
+                    },
+                  ),
+                ),
+              ),
             ),
-          ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: InputDecorator(
+                decoration: const InputDecoration(
+                  labelText: 'Region',
+                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String?>(
+                    isExpanded: true,
+                    value: _selectedRegion,
+                    hint: const Text('All regions'),
+                    items: [
+                      const DropdownMenuItem<String?>(value: null, child: Text('All regions')),
+                      for (final region in _regionChoices)
+                        DropdownMenuItem<String?>(value: region, child: Text(region)),
+                    ],
+                    onChanged: (value) {
+                      final next = value?.trim();
+                      setState(() => _region = (next == null || next.isEmpty) ? null : next);
+                      _load(replace: true);
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
         if (_error != null) ...[
           const SizedBox(height: 12),
@@ -294,6 +327,35 @@ class _HeaderAction extends StatelessWidget {
   }
 }
 
+class _KindLabel extends StatelessWidget {
+  const _KindLabel({required this.kind});
+  final String kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final isEvent = kind == 'event';
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: isEvent ? VpColors.gold : VpColors.forest,
+          border: Border.all(color: VpColors.ink, width: 2),
+        ),
+        child: Text(
+          ExperienceCopy.kindLabel(kind),
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 0.4,
+            color: isEvent ? VpColors.ink : Colors.white,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ExperienceCard extends StatelessWidget {
   const _ExperienceCard({required this.experience, required this.onTap});
   final Experience experience;
@@ -321,6 +383,8 @@ class _ExperienceCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    _KindLabel(kind: experience.kind),
+                    const SizedBox(height: 8),
                     Text(experience.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
                     const SizedBox(height: 4),
                     Text('${experience.region} · ${durationLabel(experience.durationMinutes)}'),
@@ -517,6 +581,8 @@ class _DetailViewState extends ConsumerState<_DetailView> {
             ),
           ),
         const SizedBox(height: 16),
+        _KindLabel(kind: exp.kind),
+        const SizedBox(height: 8),
         Text(exp.title, style: Theme.of(context).textTheme.titleLarge),
         Text('${exp.region} · ${durationLabel(exp.durationMinutes)}'),
         if (exp.guideName.isNotEmpty) ...[
@@ -976,6 +1042,10 @@ class _TripsViewState extends ConsumerState<_TripsView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (b.experience != null) ...[
+                _KindLabel(kind: b.experience!.kind),
+                const SizedBox(height: 6),
+              ],
               Text(b.experience?.title ?? b.reference, style: const TextStyle(fontWeight: FontWeight.bold)),
               Text(b.reference, style: monoStyle(fontSize: 12)),
               Text(b.status.toUpperCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
@@ -1051,6 +1121,10 @@ class _TripDetailViewState extends ConsumerState<_TripDetailView> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
         TextButton(onPressed: widget.onBack, child: const Align(alignment: Alignment.centerLeft, child: Text('← ${ExperienceCopy.back}'))),
+        if (b.experience != null) ...[
+          _KindLabel(kind: b.experience!.kind),
+          const SizedBox(height: 8),
+        ],
         Text(b.experience?.title ?? b.reference, style: Theme.of(context).textTheme.titleLarge),
         Text(b.reference, style: monoStyle()),
         Text(b.status.toUpperCase()),

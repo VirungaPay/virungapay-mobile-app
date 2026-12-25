@@ -365,6 +365,7 @@ class ApiClient {
 
   Future<({List<Experience> items, int total, int page, int pageSize})> listExperiences({
     String? region,
+    String? kind,
     String? category,
     String? date,
     int? minPrice,
@@ -376,6 +377,7 @@ class ApiClient {
     return _parse(
       _dio.get('/experiences', queryParameters: {
         if (region != null && region.isNotEmpty) 'region': region,
+        if (kind != null && kind.isNotEmpty) 'kind': kind,
         if (category != null && category.isNotEmpty) 'category': category,
         if (date != null && date.isNotEmpty) 'date': date,
         if (minPrice != null) 'min_price': minPrice,

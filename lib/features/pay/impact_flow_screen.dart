@@ -10,20 +10,28 @@ import '../../data/tip_money.dart';
 import '../../l10n/impact_copy.dart';
 import '../../widgets/vp_panel.dart';
 
+enum ImpactFlowStart { summary, projects }
+
 enum _ImpactStep { summary, receipts, receipt, projects, project, share }
 
 class ImpactFlowScreen extends ConsumerStatefulWidget {
-  const ImpactFlowScreen({super.key, this.onBack, this.initialReceiptId});
+  const ImpactFlowScreen({
+    super.key,
+    this.onBack,
+    this.initialReceiptId,
+    this.startAt = ImpactFlowStart.summary,
+  });
 
   final VoidCallback? onBack;
   final String? initialReceiptId;
+  final ImpactFlowStart startAt;
 
   @override
   ConsumerState<ImpactFlowScreen> createState() => _ImpactFlowScreenState();
 }
 
 class _ImpactFlowScreenState extends ConsumerState<ImpactFlowScreen> {
-  _ImpactStep _step = _ImpactStep.summary;
+  late _ImpactStep _step;
   String? _receiptId;
   String? _projectId;
 
@@ -33,6 +41,10 @@ class _ImpactFlowScreenState extends ConsumerState<ImpactFlowScreen> {
     if (widget.initialReceiptId != null) {
       _receiptId = widget.initialReceiptId;
       _step = _ImpactStep.receipt;
+    } else if (widget.startAt == ImpactFlowStart.projects) {
+      _step = _ImpactStep.projects;
+    } else {
+      _step = _ImpactStep.summary;
     }
   }
 
@@ -54,7 +66,13 @@ class _ImpactFlowScreenState extends ConsumerState<ImpactFlowScreen> {
         );
       case _ImpactStep.projects:
         return _ProjectsView(
-          onBack: () => setState(() => _step = _ImpactStep.summary),
+          onBack: () {
+            if (widget.startAt == ImpactFlowStart.projects && widget.onBack != null) {
+              widget.onBack!();
+            } else {
+              setState(() => _step = _ImpactStep.summary);
+            }
+          },
           onOpen: (id) => setState(() {
             _projectId = id;
             _step = _ImpactStep.project;
@@ -408,7 +426,9 @@ class _ProjectsViewState extends ConsumerState<_ProjectsView> {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
         TextButton(onPressed: widget.onBack, child: const Align(alignment: Alignment.centerLeft, child: Text('← BACK'))),
-        Text(ImpactCopy.projects, style: Theme.of(context).textTheme.titleLarge),
+        Text(ImpactCopy.donate, style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        const Text(ImpactCopy.donateBlurb),
         if (_loading) const Text(ImpactCopy.loading),
         ..._items.map(
           (p) => Padding(

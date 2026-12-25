@@ -32,6 +32,11 @@ class _GuideExperienceEditorState extends ConsumerState<GuideExperienceEditor> {
   late final TextEditingController _duration;
   late final TextEditingController _includes;
   String _policy = 'moderate';
+  String _kind = 'tour';
+  String _schedule = 'slot_based';
+  late final TextEditingController _annualMonth;
+  late final TextEditingController _annualDay;
+  late final TextEditingController _startsAt;
   bool _pending = false;
   String _notice = '';
   late List<String> _media;
@@ -50,6 +55,11 @@ class _GuideExperienceEditorState extends ConsumerState<GuideExperienceEditor> {
     _duration = TextEditingController(text: '${e?.durationMinutes ?? 120}');
     _includes = TextEditingController(text: e?.includes.join(', ') ?? '');
     _policy = e?.cancellationPolicy ?? 'moderate';
+    _kind = e?.kind == 'event' ? 'event' : 'tour';
+    _schedule = e?.scheduleType.isNotEmpty == true ? e!.scheduleType : (_kind == 'event' ? 'one_time' : 'slot_based');
+    _annualMonth = TextEditingController(text: '${e?.annualMonth ?? 1}');
+    _annualDay = TextEditingController(text: '${e?.annualDay ?? 1}');
+    _startsAt = TextEditingController();
     _media = List<String>.from(e?.media.where((u) => u.trim().isNotEmpty) ?? const []);
   }
 
@@ -63,6 +73,9 @@ class _GuideExperienceEditorState extends ConsumerState<GuideExperienceEditor> {
     _party.dispose();
     _duration.dispose();
     _includes.dispose();
+    _annualMonth.dispose();
+    _annualDay.dispose();
+    _startsAt.dispose();
     super.dispose();
   }
 
@@ -106,7 +119,7 @@ class _GuideExperienceEditorState extends ConsumerState<GuideExperienceEditor> {
       return;
     }
     if (_media.length > _maxPhotos) {
-      setState(() => _notice = 'Experiences can have at most $_maxPhotos pictures.');
+      setState(() => _notice = 'Tours can have at most $_maxPhotos pictures.');
       return;
     }
     setState(() {
@@ -114,6 +127,8 @@ class _GuideExperienceEditorState extends ConsumerState<GuideExperienceEditor> {
       _notice = '';
     });
     final body = <String, dynamic>{
+      'kind': _kind,
+      'schedule_type': _schedule,
       'title': _title.text.trim(),
       'summary': _summary.text.trim(),
       'description': _description.text.trim(),
@@ -129,7 +144,17 @@ class _GuideExperienceEditorState extends ConsumerState<GuideExperienceEditor> {
           .where((s) => s.isNotEmpty)
           .toList(),
       'media': _media,
+      'capacity': int.tryParse(_party.text.trim()) ?? 4,
     };
+    if (_schedule == 'annual') {
+      body['annual_month'] = int.tryParse(_annualMonth.text.trim()) ?? 1;
+      body['annual_day'] = int.tryParse(_annualDay.text.trim()) ?? 1;
+    }
+    final startsRaw = _startsAt.text.trim();
+    if (startsRaw.isNotEmpty && (_schedule == 'one_time' || _schedule == 'annual')) {
+      final parsed = DateTime.tryParse(startsRaw);
+      if (parsed != null) body['starts_at'] = parsed.toUtc().toIso8601String();
+    }
     try {
       final api = ref.read(apiClientProvider);
       if (widget.existing == null) {
@@ -155,11 +180,55 @@ class _GuideExperienceEditorState extends ConsumerState<GuideExperienceEditor> {
           child: const Align(alignment: Alignment.centerLeft, child: Text('← Back')),
         ),
         Text(
-          widget.existing == null ? 'New experience' : 'Edit experience',
+          widget.existing == null ? 'New listing' : 'Edit listing',
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 8),
-        const Text('Priced in UGX. Tourists pay from their VirungaPass Wallet.'),
+        const Text('Tours and events, priced in UGX. Tourists pay from their VirungaPass Wallet.'),
+        const SizedBox(height: 12),
+        Text('Type', style: Theme.of(context).textTheme.labelSmall),
+        DropdownButton<String>(
+          value: _kind,
+          isExpanded: true,
+          items: const [
+            DropdownMenuItem(value: 'tour', child: Text('Tour')),
+            DropdownMenuItem(value: 'event', child: Text('Event')),
+          ],
+          onChanged: (v) => setState(() {
+            _kind = v ?? 'tour';
+            if (_kind == 'event' && _schedule == 'slot_based') _schedule = 'one_time';
+            if (_kind == 'tour' && _schedule != 'slot_based') _schedule = 'slot_based';
+          }),
+        ),
+        const SizedBox(height: 8),
+        Text('Schedule', style: Theme.of(context).textTheme.labelSmall),
+        DropdownButton<String>(
+          value: _schedule,
+          isExpanded: true,
+          items: const [
+            DropdownMenuItem(value: 'slot_based', child: Text('Multiple dates')),
+            DropdownMenuItem(value: 'one_time', child: Text('One-time')),
+            DropdownMenuItem(value: 'annual', child: Text('Annual')),
+          ],
+          onChanged: (v) => setState(() => _schedule = v ?? 'slot_based'),
+        ),
+        if (_schedule == 'annual') ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: VpField(label: 'Month', controller: _annualMonth, keyboardType: TextInputType.number)),
+              const SizedBox(width: 12),
+              Expanded(child: VpField(label: 'Day', controller: _annualDay, keyboardType: TextInputType.number)),
+            ],
+          ),
+        ],
+        if (_schedule == 'one_time' || _schedule == 'annual') ...[
+          const SizedBox(height: 8),
+          VpField(
+            label: _schedule == 'one_time' ? 'Starts at (ISO, e.g. 2026-07-01T09:00:00Z)' : 'Next occurrence (optional ISO)',
+            controller: _startsAt,
+          ),
+        ],
         const SizedBox(height: 12),
         VpField(label: 'Title', controller: _title),
         const SizedBox(height: 8),

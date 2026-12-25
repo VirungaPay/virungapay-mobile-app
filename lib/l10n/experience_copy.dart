@@ -1,6 +1,14 @@
 class ExperienceCopy {
-  static const experiences = 'Experiences';
-  static const experiencesBlurb = 'Licensed local experiences — book and pay with your VirungaPass Wallet.';
+  static const experiences = 'Tours & Events';
+  static const experiencesBlurb = 'Licensed local tours and events — book and pay with your VirungaPass Wallet.';
+  static const kindTour = 'Tour';
+  static const kindEvent = 'Event';
+  static const allKinds = 'All';
+  static const scheduleOneTime = 'One-time';
+  static const scheduleAnnual = 'Annual';
+  static const scheduleSlots = 'Multiple dates';
+
+  static String kindLabel(String kind) => kind == 'event' ? kindEvent : kindTour;
   static const wallet = 'Wallet';
   static const myTrips = 'My trips';
   static const photoPlaceholder = 'Photo';
@@ -20,7 +28,7 @@ class ExperienceCopy {
   static const priceBreakdown = 'Price breakdown';
   static const available = 'Available balance';
   static const pendingExplain =
-      'A booking hold leaves available balance until the experience is fulfilled or cancelled.';
+      'A booking hold leaves available balance until the tour is fulfilled or cancelled.';
   static const bookNow = 'Book now';
   static const insufficient = 'Not enough available balance for this booking.';
   static const topUpCta = 'Add money';
@@ -28,11 +36,11 @@ class ExperienceCopy {
   static const confirmation = 'Booking confirmed';
   static const meetingPoint = 'Meeting point';
   static const addToCalendar = 'Add to calendar';
-  static const receiptPending = 'Receipt appears after the experience is fulfilled.';
+  static const receiptPending = 'Donor impact appears after the tour is fulfilled.';
   static const upcoming = 'Upcoming';
   static const past = 'Past';
-  static const emptyList = 'No experiences match these filters.';
-  static const emptyTrips = 'No bookings yet. Browse experiences to plan your trip.';
+  static const emptyList = 'No tours match these filters.';
+  static const emptyTrips = 'No bookings yet. Browse tours to plan your trip.';
   static const offlineBanner = 'Offline — showing saved trips';
   static const cancel = 'Cancel booking';
   static const cancelPreview = 'Refund if you cancel now';

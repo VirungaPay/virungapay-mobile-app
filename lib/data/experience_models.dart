@@ -61,6 +61,11 @@ class Experience {
     required this.id,
     required this.supplierId,
     required this.guideUserId,
+    this.organisationId = '',
+    this.kind = 'tour',
+    this.scheduleType = 'slot_based',
+    this.annualMonth,
+    this.annualDay,
     required this.title,
     required this.slug,
     required this.summary,
@@ -84,6 +89,11 @@ class Experience {
   final String id;
   final String supplierId;
   final String guideUserId;
+  final String organisationId;
+  final String kind;
+  final String scheduleType;
+  final int? annualMonth;
+  final int? annualDay;
   final String title;
   final String slug;
   final String summary;
@@ -103,6 +113,8 @@ class Experience {
   final ExperienceSupplier? supplier;
   final String guideName;
 
+  bool get isEvent => kind == 'event';
+
   factory Experience.fromJson(Map<String, dynamic> json) {
     final slots = (json['next_slots'] as List<dynamic>? ?? [])
         .map((e) => ExperienceSlot.fromJson(e as Map<String, dynamic>))
@@ -114,6 +126,11 @@ class Experience {
       id: json['id'] as String? ?? '',
       supplierId: json['supplier_id'] as String? ?? '',
       guideUserId: json['guide_user_id'] as String? ?? '',
+      organisationId: json['organisation_id'] as String? ?? '',
+      kind: json['kind'] as String? ?? 'tour',
+      scheduleType: json['schedule_type'] as String? ?? 'slot_based',
+      annualMonth: (json['annual_month'] as num?)?.toInt(),
+      annualDay: (json['annual_day'] as num?)?.toInt(),
       title: json['title'] as String? ?? '',
       slug: json['slug'] as String? ?? '',
       summary: json['summary'] as String? ?? '',

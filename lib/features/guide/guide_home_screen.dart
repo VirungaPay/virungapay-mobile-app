@@ -10,7 +10,7 @@ import '../../widgets/vp_panel.dart';
 import 'guide_experience_editor.dart';
 import 'guide_slots_screen.dart';
 
-/// Guide home: list and manage own experiences (UGX).
+/// Guide home: list and manage own tours (UGX).
 class GuideHomeScreen extends ConsumerStatefulWidget {
   const GuideHomeScreen({super.key});
 
@@ -78,7 +78,7 @@ class _GuideHomeScreenState extends ConsumerState<GuideHomeScreen> {
     }
 
     if (_loading) {
-      return const Center(child: LogoLoader(label: 'Loading experiences'));
+      return const Center(child: LogoLoader(label: 'Loading tours & events'));
     }
 
     return RefreshIndicator(
@@ -87,12 +87,12 @@ class _GuideHomeScreenState extends ConsumerState<GuideHomeScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
-          Text('My experiences', style: Theme.of(context).textTheme.titleLarge),
+          Text('My tours & events', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 4),
           const Text('Create listings in UGX. Staff review before they go live.'),
           const SizedBox(height: 12),
           VpButton(
-            label: 'New experience',
+            label: 'New listing',
             onPressed: () => setState(() {
               _editing = null;
               _showEditor = true;
@@ -105,7 +105,7 @@ class _GuideHomeScreenState extends ConsumerState<GuideHomeScreen> {
           if (_items.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
-              child: VpPanel(child: Text('No experiences yet. Create one to get listed.')),
+              child: VpPanel(child: Text('No tours or events yet. Create one to get listed.')),
             ),
           for (final exp in _items) ...[
             const SizedBox(height: 12),

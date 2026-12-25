@@ -23,7 +23,8 @@ abstract final class TipCopy {
   static const fee = 'Fee';
   static const total = 'Total';
   static const available = 'Available';
-  static const viewImpactReceipt = 'View impact receipt';
-  static const receiptsList = 'Impact receipts';
+  static const viewImpactReceipt = 'View donor impact';
+  static const receiptsList = 'Donor Impact';
+  static const donate = 'Donate';
   static const roundupToggle = 'Round up and donate';
 }
