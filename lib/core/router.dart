@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../data/models/models.dart';
 import '../data/providers.dart';
 import '../features/activity/activity_screen.dart';
 import '../features/auth/login_screen.dart';
@@ -11,15 +12,27 @@ import '../features/guide/guide_bookings_screen.dart';
 import '../features/guide/guide_home_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/pay/pay_screen.dart';
+import '../features/pay/topup_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/shell/app_shell.dart';
 import '../features/wallets/wallets_screen.dart';
 import '../widgets/logo_loader.dart';
 import 'theme.dart';
 
+String _sessionRouteKey(AsyncValue<Session?> value) {
+  if (value.isLoading) return 'loading';
+  final session = value.value;
+  if (session == null) return 'anon';
+  return session.user.isMobileUser ? 'mobile:${session.user.role}' : 'blocked';
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
-  ref.listen(sessionProvider, (_, _) => refresh.value++);
+  ref.listen(sessionProvider, (previous, next) {
+    if (previous == null || _sessionRouteKey(previous) != _sessionRouteKey(next)) {
+      refresh.value++;
+    }
+  });
 
   return GoRouter(
     initialLocation: '/',
@@ -55,6 +68,27 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/unsupported',
         builder: (context, state) => const UnsupportedRoleScreen(),
+      ),
+      GoRoute(
+        path: '/topup/return',
+        builder: (context, state) {
+          final orderId = state.uri.queryParameters['order'];
+          return Scaffold(
+            backgroundColor: VpColors.cream,
+            body: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 448),
+                  child: TopUpScreen(
+                    orderId: orderId,
+                    onBack: () => context.go('/wallets'),
+                    onDone: () => context.go('/wallets'),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {

@@ -23,8 +23,8 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
   static const _filters = [
     (id: 'all', label: 'All'),
     (id: 'collection', label: 'Card'),
-    (id: 'wallet', label: 'Payments'),
-    (id: 'other', label: 'Mobile money'),
+    (id: 'wallet', label: 'Bookings'),
+    (id: 'other', label: 'Donations'),
   ];
 
   List<TransactionRow> _rows = [];
@@ -114,7 +114,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                             wallet.name?.trim().isNotEmpty == true ? wallet.name!.trim() : '${wallet.currency} wallet',
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
-                          Text('${wallet.currency} ${wallet.balance}', style: monoStyle()),
+                          Text('${wallet.currency} ${wallet.availableBalance}', style: monoStyle()),
                         ],
                       ),
                     ),

@@ -2,7 +2,7 @@
 abstract final class ImpactCopy {
   static const tripImpact = 'Donor Impact';
   static const tripImpactBlurb =
-      'See where your tips and donations went — people paid, projects supported, and estimated local spend.';
+      'See where your donations went — projects supported, and estimated local spend.';
   static const donate = 'Donate';
   static const donateBlurb = 'Support a local conservation or community project with your VirungaPass Wallet.';
   static const spentLocally = 'Estimated spent locally';
@@ -13,10 +13,10 @@ abstract final class ImpactCopy {
   static const receiptTitle = 'Donor impact';
   static const downloadPdf = 'Share / print';
   static const taxNote = 'Not a tax receipt';
-  static const emptyImpact = 'No donor impact yet. Send a tip or donate to see your totals here.';
+  static const emptyImpact = 'No donor impact yet. Donate to a project to see your totals here.';
   static const emptyReceipts = 'No donor impact records yet.';
   static const shareTitle = 'Share my donor impact';
-  static const sharePreviewBlurb = 'Totals and project names only — no names, phones, or tip details.';
+  static const sharePreviewBlurb = 'Totals and project names only — no names or phone numbers.';
   static const generateLink = 'Create share link';
   static const revokeLink = 'Revoke link';
   static const projects = 'Donate';

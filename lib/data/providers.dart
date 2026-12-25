@@ -46,3 +46,11 @@ final apiClientProvider = Provider<ApiClient>((ref) {
     },
   );
 });
+
+final usdUgxRateProvider = FutureProvider<num>((ref) async {
+  try {
+    return await ref.read(apiClientProvider).todayUsdUgxRate();
+  } catch (_) {
+    return 3700;
+  }
+});

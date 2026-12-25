@@ -2,12 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:go_router/go_router.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/theme.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
-import '../../data/wallet_qr.dart';
 import '../../widgets/logo_loader.dart';
 import '../../widgets/vp_panel.dart';
 
@@ -147,29 +145,16 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _WalletIdentity(
-                      wallet: wallet,
-                      onSaved: (next) {
-                        setState(() {
-                          _wallets = _wallets
-                              .map((item) => item.id == next.id
-                                  ? item.copyWith(name: next.name, username: next.username)
-                                  : item)
-                              .toList();
-                        });
-                      },
-                    ),
+                    _WalletIdentity(wallet: wallet),
                     const SizedBox(height: 8),
-                    Text(wallet.currency),
-                    Text(wallet.balance, style: monoStyle(fontSize: 28, weight: FontWeight.w600)),
-                    if (wallet.currency == 'UGX') ...[
-                      const SizedBox(height: 16),
-                      VpButton(
-                        label: 'Show QR code',
-                        filled: false,
-                        gold: false,
-                        onPressed: () => _showQr(wallet),
-                      ),
+                    Text('Available'),
+                    Text('${wallet.currency} ${wallet.availableBalance}', style: monoStyle(fontSize: 28, weight: FontWeight.w600)),
+                    const SizedBox(height: 8),
+                    Text('Pending'),
+                    Text('${wallet.currency} ${wallet.pendingBalance}', style: monoStyle(fontSize: 18, weight: FontWeight.w600)),
+                    if (wallet.frozen) ...[
+                      const SizedBox(height: 8),
+                      const Text('This wallet is frozen.', style: TextStyle(fontWeight: FontWeight.bold)),
                     ],
                   ],
                 ),
@@ -218,188 +203,18 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
       ),
     );
   }
-
-  void _showQr(Wallet wallet) {
-    final username = wallet.username?.trim() ?? '';
-    showDialog<void>(
-      context: context,
-      builder: (context) {
-        return Dialog(
-          backgroundColor: VpColors.cream,
-          shape: const RoundedRectangleBorder(
-            side: BorderSide(color: VpColors.ink, width: 2),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Text('Wallet Code', style: Theme.of(context).textTheme.titleMedium),
-                    const Spacer(),
-                    IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
-                  ],
-                ),
-                if (username.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 12),
-                    child: Text('Add a username so someone can send to this wallet.'),
-                  )
-                else ...[
-                  const SizedBox(height: 8),
-                  const Text('Show this code so someone can send UGX to this wallet.'),
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      border: Border.all(color: VpColors.ink, width: 2),
-                    ),
-                    child: Column(
-                      children: [
-                        QrImageView(
-                          data: walletQrPayload(username),
-                          size: 220,
-                          eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: VpColors.forest),
-                          dataModuleStyle: const QrDataModuleStyle(
-                            dataModuleShape: QrDataModuleShape.circle,
-                            color: VpColors.forest,
-                          ),
-                          embeddedImage: const AssetImage('assets/images/icon-512.png'),
-                          embeddedImageStyle: const QrEmbeddedImageStyle(size: Size(48, 48)),
-                        ),
-                        const SizedBox(height: 12),
-                        Text('@$username', style: monoStyle(color: VpColors.forest)),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
 }
 
-class _WalletIdentity extends ConsumerStatefulWidget {
-  const _WalletIdentity({required this.wallet, required this.onSaved});
+class _WalletIdentity extends StatelessWidget {
+  const _WalletIdentity({required this.wallet});
 
   final Wallet wallet;
-  final ValueChanged<Wallet> onSaved;
 
-  @override
-  ConsumerState<_WalletIdentity> createState() => _WalletIdentityState();
-}
-
-class _WalletIdentityState extends ConsumerState<_WalletIdentity> {
   @override
   Widget build(BuildContext context) {
-    final label = widget.wallet.name?.trim().isNotEmpty == true
-        ? widget.wallet.name!.trim()
+    final label = wallet.name?.trim().isNotEmpty == true
+        ? wallet.name!.trim()
         : 'VirungaPass Wallet';
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label.toUpperCase(), style: Theme.of(context).textTheme.labelSmall),
-              const SizedBox(height: 4),
-              Text(
-                '@${widget.wallet.username?.isNotEmpty == true ? widget.wallet.username : 'no username'}',
-                style: monoStyle(color: VpColors.forest),
-              ),
-            ],
-          ),
-        ),
-        OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: VpColors.ink,
-            side: const BorderSide(color: VpColors.ink, width: 2),
-            shape: const RoundedRectangleBorder(),
-          ),
-          onPressed: _edit,
-          child: const Text('Edit', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _edit() async {
-    final username = TextEditingController(text: widget.wallet.username ?? '');
-    String notice = '';
-    bool pending = false;
-
-    await showDialog<void>(
-      context: context,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setLocal) {
-            return Dialog(
-              backgroundColor: VpColors.cream,
-              shape: const RoundedRectangleBorder(side: BorderSide(color: VpColors.ink, width: 2)),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Text('Edit username', style: Theme.of(context).textTheme.titleMedium),
-                        const Spacer(),
-                        IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    const Text('Senders find this wallet by the username.'),
-                    const SizedBox(height: 12),
-                    VpField(label: 'Username', controller: username, mono: true, maxLength: 30),
-                    if (notice.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Text(notice),
-                    ],
-                    const SizedBox(height: 16),
-                    VpButton(
-                      label: 'Save',
-                      pending: pending,
-                      onPressed: () async {
-                        if (username.text.trim().isEmpty) {
-                          setLocal(() => notice = 'Enter a username.');
-                          return;
-                        }
-                        setLocal(() {
-                          pending = true;
-                          notice = '';
-                        });
-                        try {
-                          final saved = await ref.read(apiClientProvider).renameWallet(
-                                widget.wallet.id,
-                                name: '',
-                                username: username.text.trim(),
-                              );
-                          widget.onSaved(saved);
-                          if (context.mounted) Navigator.pop(context);
-                        } catch (error) {
-                          setLocal(() {
-                            notice = actionNotice(error);
-                            pending = false;
-                          });
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-    username.dispose();
+    return Text(label.toUpperCase(), style: Theme.of(context).textTheme.labelSmall);
   }
 }

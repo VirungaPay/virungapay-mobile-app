@@ -46,6 +46,8 @@ dependencies:
   open_filex: ^5.0.0
   flutter_dotenv: ^6.0.2
   flutter_idensic_mobile_sdk_plugin: ^1.47.1
+  url_launcher: ^6.3.3
+  app_links: ^7.2.2
 
 dev_dependencies:
   flutter_test:

@@ -108,21 +108,22 @@ String _when(String value) {
 
 String touristTitleFor(TransactionRow row) {
   if (row.kind == 'collection') return 'Card top-up';
-  if (row.kind == 'p2p') return row.invoice == 'service' ? 'Payment' : 'Tip';
-  if (row.kind == 'withdraw') return 'Mobile money';
+  if (row.kind == 'donation') return 'Donation';
+  if (row.kind.startsWith('booking')) return 'Tour or event';
   return row.what;
 }
 
 bool touristMatches(TransactionRow row, String filter) {
   if (filter == 'all') return true;
   if (filter == 'collection') return row.kind == 'collection';
-  if (filter == 'wallet') return row.kind == 'conversion' || row.kind == 'p2p' || row.kind == 'send';
-  return row.kind != 'collection' && row.kind != 'conversion' && row.kind != 'p2p';
+  if (filter == 'wallet') return row.kind.startsWith('booking');
+  if (filter == 'other') return row.kind == 'donation';
+  return true;
 }
 
 String touristEmptyCopy(String filter) {
   if (filter == 'collection') return 'No card top-ups yet.';
-  if (filter == 'wallet') return 'No tips or payments yet.';
-  if (filter == 'other') return 'No mobile money sends yet.';
+  if (filter == 'wallet') return 'No tour or event payments yet.';
+  if (filter == 'other') return 'No donations yet.';
   return 'No transactions yet.';
 }

@@ -7,7 +7,7 @@ import '../core/env.dart';
 import 'experience_models.dart';
 import 'impact_models.dart';
 import 'models/models.dart';
-import 'tip_models.dart';
+import 'topup_models.dart';
 
 typedef TokenReader = Future<String?> Function();
 typedef UnauthorizedHandler = Future<void> Function();
@@ -107,13 +107,6 @@ class ApiClient {
     );
   }
 
-  Future<Session> loginWithPassword(String email, String password) {
-    return _parse(
-      _dio.post('/auth/login', data: {'email': email, 'password': password}),
-      (data) => Session.fromJson(data as Map<String, dynamic>),
-    );
-  }
-
   Future<List<Wallet>> myWallets() {
     return _parse(
       _dio.get('/wallets/mine'),
@@ -121,13 +114,6 @@ class ApiClient {
         final list = (data as Map<String, dynamic>)['wallets'] as List<dynamic>? ?? [];
         return list.map((e) => Wallet.fromJson(e as Map<String, dynamic>)).toList();
       },
-    );
-  }
-
-  Future<WalletLookup> lookupWallet(String username) {
-    return _parse(
-      _dio.get('/wallets/lookup', queryParameters: {'username': username}),
-      (data) => WalletLookup.fromJson(data as Map<String, dynamic>),
     );
   }
 
@@ -148,129 +134,50 @@ class ApiClient {
     );
   }
 
-  Future<List<Trip>> myItineraries() {
+  Future<TopUpQuote> quoteTopUp(int usdCents) {
     return _parse(
-      _dio.get('/itineraries/mine'),
-      (data) {
-        final list = (data as Map<String, dynamic>)['itineraries'] as List<dynamic>? ?? [];
-        return list.map((e) => Trip.fromJson(e as Map<String, dynamic>)).toList();
-      },
+      _dio.post('/topups/quote', data: {'usd_cents': usdCents}),
+      (data) => TopUpQuote.fromJson(data as Map<String, dynamic>),
     );
   }
 
-  Future<void> topUpCard({required String amount, required String last4}) {
-    return _parse(
-      _dio.post('/wallets/topup', data: {'amount': amount, 'last4': last4}),
-      (_) {},
-    );
-  }
-
-  Future<void> sendMobileMoney({
-    required String network,
-    required String phone,
-    required String amount,
-  }) {
-    return _parse(
-      _dio.post('/mobile-money', data: {
-        'network': network,
-        'phone': phone,
-        'amount': amount,
-      }),
-      (_) {},
-    );
-  }
-
-  Future<void> sendTip({
-    required String username,
-    required String amount,
-    required String purpose,
-  }) {
-    return _parse(
-      _dio.post('/crew-tips', data: {
-        'username': username,
-        'amount': amount,
-        'purpose': purpose,
-      }),
-      (_) {},
-    );
-  }
-
-  Future<List<GuideEntry>> fetchGuide({String? region, String? kind}) {
-    return _parse(
-      _dio.get('/guide', queryParameters: {
-        if (region != null && region.isNotEmpty) 'region': region,
-        if (kind != null && kind.isNotEmpty) 'kind': kind,
-      }),
-      (data) {
-        final list = (data as Map<String, dynamic>)['items'] as List<dynamic>? ?? [];
-        return list.map((e) => GuideEntry.fromJson(e as Map<String, dynamic>)).toList();
-      },
-    );
-  }
-
-  Future<PublicPayee> resolvePayee(String token) {
-    return _parse(
-      _dio.get('/payees/resolve', queryParameters: {'token': token}),
-      (data) => PublicPayee.fromJson(data as Map<String, dynamic>),
-    );
-  }
-
-  Future<FairTip> createFairTip({
-    required String payeeId,
-    required int amountMinor,
-    String currency = 'UGX',
-    String? message,
-    required String idempotencyKey,
-  }) {
+  Future<TopUpOrder> createTopUp({required String quoteId, required String idempotencyKey}) {
     return _parse(
       _dio.post(
-        '/tips',
-        data: {
-          'payee_id': payeeId,
-          'amount_minor': amountMinor,
-          'currency': currency,
-          if (message != null && message.isNotEmpty) 'message': message,
-        },
+        '/topups',
+        data: {'quote_id': quoteId},
         options: Options(headers: {'Idempotency-Key': idempotencyKey}),
       ),
-      (data) => FairTip.fromJson(data as Map<String, dynamic>),
+      (data) => TopUpOrder.fromJson(data as Map<String, dynamic>),
     );
   }
 
-  Future<List<FairTip>> splitFairTips({
-    required List<Map<String, dynamic>> items,
-    String? message,
-    required String idempotencyKey,
-  }) {
+  Future<TopUpOrder> getTopUp(String id) {
     return _parse(
-      _dio.post(
-        '/tips/split',
-        data: {
-          'items': items,
-          if (message != null && message.isNotEmpty) 'message': message,
-        },
-        options: Options(headers: {'Idempotency-Key': idempotencyKey}),
-      ),
-      (data) {
-        final list = (data as Map<String, dynamic>)['items'] as List<dynamic>? ?? [];
-        return list.map((e) => FairTip.fromJson(e as Map<String, dynamic>)).toList();
-      },
+      _dio.get('/topups/$id'),
+      (data) => TopUpOrder.fromJson(data as Map<String, dynamic>),
     );
   }
 
-  Future<({List<FairTip> items, String? nextCursor})> listFairTips({String? cursor, int limit = 20}) {
+  Future<WalletSnapshot> walletSnapshot() {
     return _parse(
-      _dio.get('/tips', queryParameters: {
-        if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
-        'limit': limit,
-      }),
+      _dio.get('/wallet'),
+      (data) => WalletSnapshot.fromJson(data as Map<String, dynamic>),
+    );
+  }
+
+  Future<num> todayUsdUgxRate() {
+    return _parse(
+      _dio.get('/tariff'),
       (data) {
-        final map = data as Map<String, dynamic>;
-        final list = map['items'] as List<dynamic>? ?? [];
-        return (
-          items: list.map((e) => FairTip.fromJson(e as Map<String, dynamic>)).toList(),
-          nextCursor: map['next_cursor'] as String?,
-        );
+        final list = (data as Map<String, dynamic>)['tariffs'] as List<dynamic>? ?? [];
+        for (final item in list) {
+          final row = item as Map<String, dynamic>;
+          if ((row['pair'] as String? ?? '') == 'USD/UGX') {
+            return num.tryParse('${row['customer_rate']}') ?? 3700;
+          }
+        }
+        return 3700;
       },
     );
   }
@@ -588,6 +495,13 @@ class ApiClient {
         options: Options(contentType: 'multipart/form-data'),
       ),
       (data) => (data as Map<String, dynamic>)['url'] as String? ?? '',
+    );
+  }
+
+  Future<PublicUser> updatePhone(String phone) {
+    return _parse(
+      _dio.patch('/me', data: {'phone': phone}),
+      (data) => PublicUser.fromJson(data as Map<String, dynamic>),
     );
   }
 

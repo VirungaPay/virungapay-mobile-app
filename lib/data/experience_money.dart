@@ -19,8 +19,13 @@ String formatExperiencePrice(int priceMinor, String currency) {
   return '$priceMinor $c';
 }
 
-String priceSecondaryLine(int priceMinor, String currency) {
-  if (currency.toUpperCase() == 'USD') return formatUgxApproxFromUsd(priceMinor);
+String touristDisplayPrice(int priceMinor, String currency, [num rate = experienceDisplayUsdUgxRate]) {
+  if (currency.toUpperCase() == 'USD') return formatUgxMinor(usdMinorToUgx(priceMinor, rate));
+  return formatExperiencePrice(priceMinor, currency);
+}
+
+String priceSecondaryLine(int priceMinor, String currency, [num rate = experienceDisplayUsdUgxRate]) {
+  if (currency.toUpperCase() == 'USD') return formatExperiencePrice(priceMinor, currency);
   return '';
 }
 

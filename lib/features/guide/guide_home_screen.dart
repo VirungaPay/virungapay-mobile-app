@@ -127,23 +127,24 @@ class _GuideHomeScreenState extends ConsumerState<GuideHomeScreen> {
                   const SizedBox(height: 4),
                   Text('${exp.region.isEmpty ? '—' : exp.region} · ${exp.priceMinor} ${exp.priceCurrency}'),
                   const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                  Row(
                     children: [
-                      OutlinedButton(
+                      IconButton(
+                        tooltip: 'Edit',
                         onPressed: () => setState(() {
                           _editing = exp;
                           _showEditor = true;
                         }),
-                        child: const Text('Edit'),
+                        icon: const Icon(Icons.edit_outlined),
                       ),
-                      OutlinedButton(
+                      IconButton(
+                        tooltip: 'Slots',
                         onPressed: () => setState(() => _slotsFor = exp.id),
-                        child: const Text('Slots'),
+                        icon: const Icon(Icons.calendar_month_outlined),
                       ),
                       if (exp.status == 'draft')
-                        OutlinedButton(
+                        IconButton(
+                          tooltip: 'Submit',
                           onPressed: () async {
                             if (exp.media.where((u) => u.trim().isNotEmpty).isEmpty) {
                               setState(() => _notice = 'Add at least 1 picture before submitting.');
@@ -156,7 +157,7 @@ class _GuideHomeScreenState extends ConsumerState<GuideHomeScreen> {
                               setState(() => _notice = actionNotice(e));
                             }
                           },
-                          child: const Text('Submit'),
+                          icon: const Icon(Icons.send_outlined),
                         ),
                     ],
                   ),

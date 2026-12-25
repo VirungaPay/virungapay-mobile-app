@@ -6,6 +6,7 @@ void main() {
     expect(formatUsdMinor(5000), r'$50.00');
     expect(usdMinorToUgx(5000, 4000), 200000);
     expect(formatUgxApproxFromUsd(5000, 4000), '≈ UGX 200,000');
+    expect(touristDisplayPrice(5000, 'USD', 4000), 'UGX 200,000');
     expect(estimateChargeUgx(5000, '3700'), usdMinorToUgx(5000, 3700));
   });
 

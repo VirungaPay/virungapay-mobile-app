@@ -11,9 +11,9 @@ import '../../data/experience_models.dart';
 import '../../data/experience_money.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
-import '../../data/tip_money.dart';
 import '../../l10n/experience_copy.dart';
 import '../../widgets/vp_panel.dart';
+import '../pay/topup_screen.dart';
 
 enum _Step { list, detail, checkout, topup, confirm, trips, trip }
 
@@ -79,7 +79,20 @@ class _ExperienceFlowScreenState extends ConsumerState<ExperienceFlowScreen> {
           }),
         );
       case _Step.topup:
-        return _TopUpView(
+        final user = ref.watch(sessionProvider).value?.user;
+        if (user != null && !user.isKycVerified) {
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              TextButton(
+                onPressed: () => setState(() => _step = _Step.checkout),
+                child: const Align(alignment: Alignment.centerLeft, child: Text('← ${ExperienceCopy.back}')),
+              ),
+              const Text('Verify your identity before you top up.', style: TextStyle(fontWeight: FontWeight.bold)),
+            ],
+          );
+        }
+        return TopUpScreen(
           onBack: () => setState(() => _step = _Step.checkout),
           onDone: () => setState(() => _step = _Step.checkout),
         );
@@ -285,7 +298,11 @@ class _ListViewState extends ConsumerState<_ListView> {
           const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Text(ExperienceCopy.emptyList)),
         for (final exp in _items) ...[
           const SizedBox(height: 12),
-          _ExperienceCard(experience: exp, onTap: () => widget.onOpen(exp.slug)),
+          _ExperienceCard(
+            experience: exp,
+            rate: ref.watch(usdUgxRateProvider).value ?? experienceDisplayUsdUgxRate,
+            onTap: () => widget.onOpen(exp.slug),
+          ),
         ],
         if (_items.length < _total) ...[
           const SizedBox(height: 12),
@@ -357,9 +374,10 @@ class _KindLabel extends StatelessWidget {
 }
 
 class _ExperienceCard extends StatelessWidget {
-  const _ExperienceCard({required this.experience, required this.onTap});
+  const _ExperienceCard({required this.experience, required this.onTap, required this.rate});
   final Experience experience;
   final VoidCallback onTap;
+  final num rate;
 
   @override
   Widget build(BuildContext context) {
@@ -391,9 +409,9 @@ class _ExperienceCard extends StatelessWidget {
                     const SizedBox(height: 8),
                     Text(
                       [
-                        formatExperiencePrice(experience.priceMinor, experience.priceCurrency),
-                        if (priceSecondaryLine(experience.priceMinor, experience.priceCurrency).isNotEmpty)
-                          priceSecondaryLine(experience.priceMinor, experience.priceCurrency),
+                        touristDisplayPrice(experience.priceMinor, experience.priceCurrency, rate),
+                        if (priceSecondaryLine(experience.priceMinor, experience.priceCurrency, rate).isNotEmpty)
+                          priceSecondaryLine(experience.priceMinor, experience.priceCurrency, rate),
                       ].join('  '),
                       style: monoStyle(weight: FontWeight.bold),
                     ),
@@ -659,8 +677,12 @@ class _DetailViewState extends ConsumerState<_DetailView> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(ExperienceCopy.total, style: Theme.of(context).textTheme.titleMedium),
-              Text(formatExperiencePrice(total, exp.priceCurrency), style: monoStyle(fontSize: 18, weight: FontWeight.bold)),
-              if (priceSecondaryLine(total, exp.priceCurrency).isNotEmpty) Text(priceSecondaryLine(total, exp.priceCurrency)),
+              Text(
+                touristDisplayPrice(total, exp.priceCurrency, ref.watch(usdUgxRateProvider).value ?? experienceDisplayUsdUgxRate),
+                style: monoStyle(fontSize: 18, weight: FontWeight.bold),
+              ),
+              if (priceSecondaryLine(total, exp.priceCurrency).isNotEmpty)
+                Text(priceSecondaryLine(total, exp.priceCurrency, ref.watch(usdUgxRateProvider).value ?? experienceDisplayUsdUgxRate)),
               const SizedBox(height: 4),
               const Text(ExperienceCopy.rateLockNote, style: TextStyle(fontSize: 12)),
             ],
@@ -732,7 +754,7 @@ class _CheckoutViewState extends ConsumerState<_CheckoutView> {
       }
       ugx ??= wallets.isEmpty ? null : wallets.first;
       if (ugx != null && mounted) {
-        setState(() => _available = availableMinorFromBalance(ugx!.balance));
+        setState(() => _available = ugx!.spendableMinor);
       }
     } catch (_) {}
   }
@@ -741,9 +763,10 @@ class _CheckoutViewState extends ConsumerState<_CheckoutView> {
   Widget build(BuildContext context) {
     final total = widget.experience.priceMinor * widget.partySize;
     final currency = widget.experience.priceCurrency.toUpperCase();
+    final rate = ref.watch(usdUgxRateProvider).value ?? experienceDisplayUsdUgxRate;
     final charge = currency == 'UGX' || currency == 'RWF'
         ? total
-        : estimateChargeUgx(total, experienceDisplayUsdUgxRate);
+        : estimateChargeUgx(total, rate);
     final insufficient = charge > _available;
 
     return ListView(
@@ -759,11 +782,11 @@ class _CheckoutViewState extends ConsumerState<_CheckoutView> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(ExperienceCopy.priceBreakdown, style: Theme.of(context).textTheme.titleMedium),
-              Text('${formatExperiencePrice(widget.experience.priceMinor, currency)} × ${widget.partySize}'),
-              Text(formatExperiencePrice(total, currency), style: monoStyle(weight: FontWeight.bold, fontSize: 18)),
+              Text('${touristDisplayPrice(widget.experience.priceMinor, currency, rate)} × ${widget.partySize}'),
+              Text(touristDisplayPrice(total, currency, rate), style: monoStyle(weight: FontWeight.bold, fontSize: 18)),
               if (currency == 'USD') ...[
-                Text(formatUgxApproxFromUsd(total)),
-                Text('Display rate: 1 USD ≈ $experienceDisplayUsdUgxRate UGX', style: const TextStyle(fontSize: 12)),
+                Text(formatExperiencePrice(total, currency)),
+                Text('Display rate: 1 USD ≈ $rate UGX', style: const TextStyle(fontSize: 12)),
               ],
               const Text(ExperienceCopy.rateLockNote, style: TextStyle(fontSize: 12)),
             ],
@@ -816,71 +839,6 @@ class _CheckoutViewState extends ConsumerState<_CheckoutView> {
                     if (mounted) setState(() => _pending = false);
                   }
                 },
-        ),
-      ],
-    );
-  }
-}
-
-class _TopUpView extends ConsumerStatefulWidget {
-  const _TopUpView({required this.onBack, required this.onDone});
-  final VoidCallback onBack;
-  final VoidCallback onDone;
-
-  @override
-  ConsumerState<_TopUpView> createState() => _TopUpViewState();
-}
-
-class _TopUpViewState extends ConsumerState<_TopUpView> {
-  final _amount = TextEditingController();
-  final _card = TextEditingController();
-  var _pending = false;
-  String? _notice;
-
-  @override
-  void dispose() {
-    _amount.dispose();
-    _card.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      children: [
-        TextButton(onPressed: widget.onBack, child: const Align(alignment: Alignment.centerLeft, child: Text('← ${ExperienceCopy.back}'))),
-        Text(ExperienceCopy.topUpCta, style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 8),
-        const Text(ExperienceCopy.topUpReturn),
-        const SizedBox(height: 12),
-        TextField(controller: _card, decoration: const InputDecoration(labelText: 'Card number'), keyboardType: TextInputType.number),
-        const SizedBox(height: 8),
-        TextField(controller: _amount, decoration: const InputDecoration(labelText: 'Amount (UGX)'), keyboardType: TextInputType.number),
-        if (_notice != null) Text(_notice!),
-        const SizedBox(height: 16),
-        VpButton(
-          label: ExperienceCopy.topUpCta,
-          pending: _pending,
-          onPressed: () async {
-            final pan = _card.text.replaceAll(RegExp(r'\D'), '');
-            if (pan.length < 4 || _amount.text.trim().isEmpty) {
-              setState(() => _notice = 'Enter a card number and amount.');
-              return;
-            }
-            setState(() {
-              _pending = true;
-              _notice = null;
-            });
-            try {
-              await ref.read(apiClientProvider).topUpCard(amount: _amount.text.trim(), last4: pan.substring(pan.length - 4));
-              widget.onDone();
-            } catch (e) {
-              setState(() => _notice = e is ApiError ? e.message : ExperienceCopy.errorGeneric);
-            } finally {
-              if (mounted) setState(() => _pending = false);
-            }
-          },
         ),
       ],
     );

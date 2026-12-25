@@ -466,6 +466,10 @@ class _ProjectDetailView extends ConsumerStatefulWidget {
 
 class _ProjectDetailViewState extends ConsumerState<_ProjectDetailView> {
   ImpactProject? _project;
+  final _amount = TextEditingController();
+  String _notice = '';
+  String _done = '';
+  bool _pending = false;
 
   @override
   void initState() {
@@ -484,6 +488,41 @@ class _ProjectDetailViewState extends ConsumerState<_ProjectDetailView> {
   }
 
   @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  Future<void> _donate() async {
+    final amount = int.tryParse(_amount.text.trim().replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
+    if (amount <= 0) {
+      setState(() => _notice = 'Enter a donation amount in UGX.');
+      return;
+    }
+    setState(() {
+      _pending = true;
+      _notice = '';
+      _done = '';
+    });
+    try {
+      final donation = await ref.read(apiClientProvider).createDonation(
+            projectId: widget.id,
+            amountMinor: amount,
+            idempotencyKey: 'don-${DateTime.now().microsecondsSinceEpoch}',
+          );
+      if (!mounted) return;
+      setState(() {
+        _done = 'Donated ${formatUgx(donation.amountMinor)} to ${_project?.name ?? 'this project'}.';
+        _amount.clear();
+      });
+    } catch (error) {
+      if (mounted) setState(() => _notice = actionNotice(error));
+    } finally {
+      if (mounted) setState(() => _pending = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final p = _project;
     return ListView(
@@ -495,6 +534,22 @@ class _ProjectDetailViewState extends ConsumerState<_ProjectDetailView> {
           Text(p.name, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
           Text(p.description),
+          const SizedBox(height: 16),
+          VpField(
+            label: 'Amount in UGX',
+            controller: _amount,
+            keyboardType: TextInputType.number,
+          ),
+          if (_notice.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(_notice, style: const TextStyle(fontWeight: FontWeight.bold)),
+          ],
+          if (_done.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            VpPanel(shadowColor: VpColors.gold, child: Text(_done)),
+          ],
+          const SizedBox(height: 12),
+          VpButton(label: 'Donate from wallet', pending: _pending, onPressed: _donate),
           const SizedBox(height: 16),
           Text(ImpactCopy.projectUpdates, style: Theme.of(context).textTheme.titleMedium),
           if (p.updates.isEmpty) const Text('No updates yet.'),
@@ -599,49 +654,6 @@ class _ShareViewState extends ConsumerState<_ShareView> {
           ),
         ],
       ],
-    );
-  }
-}
-
-/// Round-up toggle for tip confirm (exported for tests).
-class RoundUpToggle extends StatelessWidget {
-  const RoundUpToggle({
-    super.key,
-    required this.enabled,
-    required this.amountMinor,
-    required this.projectName,
-    required this.onChanged,
-  });
-
-  final bool enabled;
-  final int amountMinor;
-  final String projectName;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      key: const Key('roundup-toggle'),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: VpColors.cream,
-        border: Border.all(color: VpColors.ink, width: 2),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Checkbox(value: enabled, onChanged: (v) => onChanged(v ?? false)),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(ImpactCopy.roundupToggle, style: TextStyle(fontWeight: FontWeight.bold)),
-                Text(ImpactCopy.roundupBlurb(formatUgx(amountMinor), projectName)),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

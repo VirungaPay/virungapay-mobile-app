@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/theme.dart';
+import '../../data/country_codes.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
 import '../../widgets/vp_panel.dart';
@@ -19,8 +20,42 @@ class ProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  final _phone = TextEditingController();
+  String _countryIso = 'UG';
   bool _pending = false;
   bool _avatarPending = false;
+  bool _phonePending = false;
+  bool _phoneLoaded = false;
+  bool _editingPhone = false;
+
+  String get _dialCode => countryDialCodes
+      .firstWhere((country) => country.iso == _countryIso, orElse: () => countryDialCodes.first)
+      .dialCode;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || _phoneLoaded) return;
+      try {
+        await _refreshUser();
+      } catch (_) {
+        if (!mounted) return;
+        final phone = ref.read(sessionProvider).value?.user.phone ?? '';
+        setState(() {
+          _applyPhone(phone);
+          _editingPhone = phone.trim().isEmpty;
+          _phoneLoaded = true;
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _phone.dispose();
+    super.dispose();
+  }
 
   String _kycLabel(String status) {
     switch (status) {
@@ -66,6 +101,58 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (session == null) return;
     final user = await ref.read(apiClientProvider).me();
     await ref.read(sessionProvider.notifier).save(Session(token: session.token, user: user));
+    if (mounted) {
+      setState(() {
+        _applyPhone(user.phone);
+        _editingPhone = user.phone.trim().isEmpty;
+        _phoneLoaded = true;
+      });
+    }
+  }
+
+  void _applyPhone(String phone) {
+    final split = splitInternationalPhone(phone, fallbackDialCode: _dialCode);
+    _countryIso = countryDialCodes
+        .firstWhere((country) => country.dialCode == split.dialCode, orElse: () => countryDialCodes.first)
+        .iso;
+    _phone.text = split.local;
+  }
+
+  Future<void> _savePhone() async {
+    final pasted = _phone.text.trim();
+    if (pasted.startsWith('+') || pasted.startsWith('00')) {
+      _applyPhone(pasted);
+    }
+    final phone = composeInternationalPhone(_dialCode, _phone.text);
+    if (phone.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter the phone number without the country code.')),
+      );
+      return;
+    }
+    setState(() => _phonePending = true);
+    try {
+      final user = await ref.read(apiClientProvider).updatePhone(phone);
+      final session = ref.read(sessionProvider).value;
+      if (session != null) {
+        await ref.read(sessionProvider.notifier).save(Session(token: session.token, user: user));
+      }
+      if (!mounted) return;
+      setState(() {
+        _applyPhone(user.phone);
+        _editingPhone = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Phone number saved.'), backgroundColor: VpColors.ink),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(actionNotice(error)), backgroundColor: VpColors.ink),
+      );
+    } finally {
+      if (mounted) setState(() => _phonePending = false);
+    }
   }
 
   Future<void> _pickAvatar() async {
@@ -180,6 +267,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ],
                       ),
                     ),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: VpColors.gold,
+                        border: Border.all(color: VpColors.ink, width: 2),
+                      ),
+                      child: Text(
+                        roleLabel(user?.role ?? '').toUpperCase(),
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              fontSize: 11,
+                              letterSpacing: 1.1,
+                            ),
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     Text(
                       'Tap to change photo',
@@ -196,10 +298,89 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               Text('Email', style: Theme.of(context).textTheme.labelSmall),
               const SizedBox(height: 4),
               Text(user?.email ?? ''),
-              const SizedBox(height: 12),
-              Text('Role', style: Theme.of(context).textTheme.labelSmall),
-              const SizedBox(height: 4),
-              Text(roleLabel(user?.role ?? '')),
+              if (user?.isTourist == true) ...[
+                const SizedBox(height: 12),
+                Text('Phone', style: Theme.of(context).textTheme.labelSmall),
+                const SizedBox(height: 4),
+                if (!_editingPhone && (user?.phone ?? '').isNotEmpty)
+                  Row(
+                    children: [
+                      Expanded(child: Text(user!.phone)),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        height: 36,
+                        child: Material(
+                          color: Colors.white,
+                          child: InkWell(
+                            onTap: () => setState(() => _editingPhone = true),
+                            child: Container(
+                              alignment: Alignment.center,
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              decoration: BoxDecoration(
+                                border: Border.all(color: VpColors.ink, width: 2),
+                              ),
+                              child: Text(
+                                'Edit',
+                                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 0.8,
+                                      fontSize: 13,
+                                    ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                else ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 118,
+                        child: DropdownButtonFormField<String>(
+                          key: ValueKey(_countryIso),
+                          initialValue: _countryIso,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                          ),
+                          items: [
+                            for (final country in countryDialCodes)
+                              DropdownMenuItem(
+                                value: country.iso,
+                                child: Text(country.label, style: monoStyle(fontSize: 13)),
+                              ),
+                          ],
+                          onChanged: _phonePending
+                              ? null
+                              : (iso) {
+                                  if (iso == null) return;
+                                  setState(() => _countryIso = iso);
+                                },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _phone,
+                          keyboardType: TextInputType.phone,
+                          style: monoStyle(fontSize: 16),
+                          decoration: const InputDecoration(hintText: '700000000'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Card top-up needs a phone number with a country code.',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 12),
+                  VpButton(label: 'Save phone', pending: _phonePending, onPressed: _savePhone),
+                ],
+              ],
               const SizedBox(height: 12),
               Text('Identity', style: Theme.of(context).textTheme.labelSmall),
               const SizedBox(height: 8),

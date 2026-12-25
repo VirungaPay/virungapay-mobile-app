@@ -8,6 +8,7 @@ class PublicUser {
     required this.email,
     required this.status,
     this.kycStatus = 'none',
+    this.phone = '',
     this.avatarUrl,
   });
 
@@ -19,6 +20,7 @@ class PublicUser {
   final String email;
   final String status;
   final String kycStatus;
+  final String phone;
   /// Cloudinary HTTPS URL when set. Nullable so older in-memory sessions survive hot reload.
   final String? avatarUrl;
 
@@ -38,11 +40,12 @@ class PublicUser {
       email: _jsonString(json['email']),
       status: _jsonString(json['status']),
       kycStatus: _jsonString(json['kyc_status'], 'none'),
+      phone: _jsonString(json['phone']),
       avatarUrl: avatar.isEmpty ? null : avatar,
     );
   }
 
-  PublicUser copyWith({String? kycStatus, String? avatarUrl}) {
+  PublicUser copyWith({String? kycStatus, String? phone, String? avatarUrl}) {
     return PublicUser(
       id: id,
       role: role,
@@ -52,6 +55,7 @@ class PublicUser {
       email: email,
       status: status,
       kycStatus: kycStatus ?? this.kycStatus,
+      phone: phone ?? this.phone,
       avatarUrl: avatarUrl ?? this.avatarUrl,
     );
   }
@@ -65,6 +69,7 @@ class PublicUser {
         'email': email,
         'status': status,
         'kyc_status': kycStatus,
+        if (phone.isNotEmpty) 'phone': phone,
         if (avatarUrl != null && avatarUrl!.isNotEmpty) 'avatar_url': avatarUrl,
       };
 }
@@ -102,6 +107,9 @@ class Wallet {
     required this.currency,
     required this.balance,
     required this.isDefault,
+    this.available,
+    this.pending,
+    this.frozen = false,
   });
 
   final String id;
@@ -110,6 +118,19 @@ class Wallet {
   final String currency;
   final String balance;
   final bool isDefault;
+  final String? available;
+  final String? pending;
+  final bool frozen;
+
+  String get availableBalance => (available == null || available!.isEmpty) ? balance : available!;
+  String get pendingBalance => (pending == null || pending!.isEmpty) ? '0' : pending!;
+
+  int get spendableMinor {
+    if (frozen) return 0;
+    final n = double.tryParse(availableBalance) ?? 0;
+    if (n < 0) return 0;
+    return n.truncate();
+  }
 
   factory Wallet.fromJson(Map<String, dynamic> json) {
     return Wallet(
@@ -119,6 +140,9 @@ class Wallet {
       currency: json['currency'] as String? ?? '',
       balance: '${json['balance'] ?? '0'}',
       isDefault: json['is_default'] as bool? ?? false,
+      available: json['available'] == null ? null : '${json['available']}',
+      pending: json['pending'] == null ? null : '${json['pending']}',
+      frozen: json['frozen'] as bool? ?? false,
     );
   }
 
@@ -130,6 +154,9 @@ class Wallet {
       currency: currency,
       balance: balance,
       isDefault: isDefault,
+      available: available,
+      pending: pending,
+      frozen: frozen,
     );
   }
 }
@@ -256,6 +283,12 @@ String actionNotice(Object error) {
         return 'This payment uses a UGX wallet.';
       case 'not_ready':
         return 'A wallet needed for this payment is not set up yet.';
+      case 'phone_required':
+        return 'Add an international phone number to your profile.';
+      case 'invalid_phone':
+        return 'Use an international number such as +256700000000.';
+      case 'phone_taken':
+        return 'That phone number is already on another account.';
       case 'payee_not_payable':
         return 'Only verified payees can be tipped.';
       case 'tip_too_large':
